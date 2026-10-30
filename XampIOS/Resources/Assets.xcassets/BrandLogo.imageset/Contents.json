@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "xamp-logo.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
