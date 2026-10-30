@@ -1,4 +1,8 @@
-# XAMP for iPhone — XAMP Core 0.4.0
+<p align="center">
+  <img src="XampIOS/Resources/Assets.xcassets/BrandLogo.imageset/xamp-logo.png" alt="XAMP 2" width="96" height="96">
+</p>
+
+# XAMP 2 for iPhone — XAMP Core 0.4.1
 
 原生 SwiftUI／iOS 26 播放器，已接上本機音樂匯入、C++ PCM 核心與系統背景播放控制。
 
@@ -76,6 +80,8 @@ xcodebuild -project XampIOS.xcodeproj -scheme XampIOS \
 26 項測試在模擬器及 iPhone 17 Pro 真機全部通過，涵蓋 24-bit／96 kHz FLAC 的 Unicode 標籤、ReplayGain、封面、實際 PCM 樣本、seek／EOF 及原生生命週期。Release 0.4.0 (4) 已完成開發簽署並安裝、啟動於 iPhone。實際鎖屏按鈕、長時間背景播放、USB DAC 仍待人工驗收。
 
 桌面版完整播放器、DSP、FFmpeg／BASS、CUE、NTFS 與 DSD／DoP 尚未全部移植；這版使用 iOS 系統解碼器與浮點 PCM 輸出，未宣稱 bit-perfect。建置與後續移植範圍見 [CORE-PORT.md](docs/CORE-PORT.md)。
+
+0.4.1：補上正式 XAMP 2 iOS AppIcon，提供白底與深色背景兩版 1024px 不透明圖示。桌面名稱、設定頁與 README 統一顯示 XAMP 2。圖案沿用桌面版原始品牌 PNG，未重新繪製；可用 `xcrun swift Scripts/generate_app_icon.swift` 重建圖示資產。
 
 ## 結構
 

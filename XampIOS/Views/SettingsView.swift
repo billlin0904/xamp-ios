@@ -15,7 +15,7 @@ struct SettingsView: View {
                             .resizable().scaledToFit().frame(width: 48, height: 48)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("XAMP").font(.inter(.title2, weight: .bold))
+                            Text("XAMP 2").font(.inter(.title2, weight: .bold))
                             Text("讓音樂，回到主角。").font(.inter(.subheadline)).foregroundStyle(Color("SecondaryText"))
                         }
                     }
@@ -36,7 +36,7 @@ struct SettingsView: View {
                     Text("設計標準維持參考版面的字級；跟隨系統則使用 iPhone 的文字大小設定。只影響 XAMP。")
                 }
                 Section {
-                    LabeledContent("版本", value: "0.4.0 · XAMP Core")
+                    LabeledContent("版本", value: "0.4.1 · XAMP Core")
                     LabeledContent("音樂庫", value: "\(model.tracks.count) 首歌曲")
                     LabeledContent("播放模式", value: "本機音樂")
                     LabeledContent("播放引擎", value: "XAMP C++ · PCM")

@@ -1,4 +1,4 @@
-# XAMP iOS — Monochrome 0.3.1
+# XAMP 2 iOS — Monochrome 0.4.1
 
 ## 依據
 
@@ -11,6 +11,7 @@
 - 選中歌曲與次要操作為極淺灰表面；黑色 MiniPlayer 保持白字、淺灰演出者與白底暫停鍵。
 - 字體以 Font.custom(relativeTo:) 支援 Dynamic Type；預設「設計標準」在 App 邊界採 iOS 標準 Large 類別，保持參考版面比例。「設定 → 文字大小 → 跟隨系統」會恢復裝置的 Dynamic Type。只改 XAMP，不更動全系統文字大小。圖示採一致的 SF Symbols，主要觸控範圍至少 44pt。
 - 不使用彩色唱片、放射線、漸層畫布或 Glass 分頁。音樂本身的封面保留原始顏色。
+- XAMP 2 品牌標誌沿用桌面版原始粉紫色播放圖案，保留比例與留白。iOS AppIcon 提供 1024px 白底及 #171C26 深色背景，不預先裁圓角；App 桌面名稱、設定頁與 README 統一使用 XAMP 2。操作圖示與其他介面仍使用黑白灰主題。
 
 ## 四分頁與播放頁
 
@@ -38,7 +39,7 @@ Now Playing 採完整頁面：頂部收合、置中標題、佇列；大張正�
 
 底部導覽佔用獨立佈局高度，內容不能畫在播放鍵或導覽下面。小螢幕收緊間距，橫向採封面／控制雙欄；長文字與輔助字級允許捲動。沒有自訂自動旋轉或裝飾動畫。
 
-保留本機匯入、AVAudioPlayer、清單與喜歡的歌曲持久化、audio 背景模式與遠端命令；沒有加入 DSD、桌面 DSP、升頻、刪歌或 bit-perfect 保證。真機鎖定畫面操作仍需獨立驗收。
+保留本機匯入、XAMP C++ PCM 播放、清單與喜歡的歌曲持久化、audio 背景模式與遠端命令；沒有加入 DSD、桌面 DSP、升頻、刪歌或 bit-perfect 保證。真機鎖定畫面操作仍需獨立驗收。
 
 字體來源：https://github.com/rsms/inter/releases/tag/v4.1
 授權：XampIOS/Resources/Fonts/Inter-LICENSE.txt（SIL Open Font License 1.1）
