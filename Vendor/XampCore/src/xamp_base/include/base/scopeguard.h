@@ -1,0 +1,74 @@
+//=====================================================================================================================
+// Copyright (c) 2018-2026 xamp project. All rights reserved.
+// More license information, please see LICENSE file in module root folder.
+//=====================================================================================================================
+
+#pragma once
+
+#include <utility>
+#include <exception>
+
+#include <base/base.h>
+
+XAMP_BASE_NAMESPACE_BEGIN
+
+// C++17 ScopeGuard
+template <typename t, bool ExceptedSuccess, bool ExceptedFailure>
+class ScopeGuard final {
+public:
+    ScopeGuard(t&& f) 
+        : f_(std::forward<t>(f)) {
+    }
+
+    ScopeGuard(ScopeGuard&& other)
+        : f_(std::move_if_noexcept(other.f_)) {
+    }
+
+    ScopeGuard() = delete;
+
+    XAMP_DISABLE_COPY(ScopeGuard)
+
+    ~ScopeGuard() {
+        if ((ExceptedSuccess && !detector_) || (ExceptedFailure && detector_)) {
+            f_();
+        }
+    }
+private:
+    class UncaughtExceptionDetector final {
+    public:
+        UncaughtExceptionDetector() : count_(std::uncaught_exceptions()) {
+        }
+
+        operator bool() const {
+            return std::uncaught_exceptions() > count_;
+        }
+    private:
+        const int32_t count_;
+    };
+
+    UncaughtExceptionDetector detector_;
+    t f_;
+};
+
+struct ScopeGuardOnSuccess {};
+
+struct ScopeGuardOnFailure {};
+
+template <typename Func>
+auto operator+(ScopeGuardOnSuccess, Func&& func) {
+    return ScopeGuard<Func, true, false>(std::forward<Func>(func));
+}
+
+template <typename Func>
+auto operator+(ScopeGuardOnFailure, Func&& func) {
+    return ScopeGuard<Func, false, true>(std::forward<Func>(func));
+}
+
+XAMP_BASE_NAMESPACE_END
+
+#define XAMP_ON_SCOPE_EXIT(code) \
+    const auto XAMP_ANON_VAR_NAME(__scope_guard_) = xamp::base::ScopeGuardOnSuccess() + ([&]() { code; })
+
+#define XAMP_ON_SCOPE_FAIL(code) \
+    const auto XAMP_ANON_VAR_NAME(__scope_guard_) = xamp::base::ScopeGuardOnFailure() + ([&]() { code; })
+

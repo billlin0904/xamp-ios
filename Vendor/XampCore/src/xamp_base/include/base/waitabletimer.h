@@ -1,0 +1,29 @@
+﻿//=====================================================================================================================
+// Copyright (c) 2018-2026 xamp project. All rights reserved.
+// More license information, please see LICENSE file in module root folder.
+//=====================================================================================================================
+
+#pragma once
+
+#include <chrono>
+#include <base/base.h>
+#include <base/memory.h>
+#include <base/memory.h>
+
+XAMP_BASE_NAMESPACE_BEGIN
+
+class XAMP_BASE_API WaitableTimer final {
+public:
+	WaitableTimer() ;
+
+	XAMP_PIMPL(WaitableTimer)
+
+	void setTimeout(std::chrono::milliseconds timeout) ;
+
+	void wait();
+private:
+	class WaitableTimerImpl;
+	ScopedPtr<WaitableTimerImpl> impl_;
+};
+
+XAMP_BASE_NAMESPACE_END

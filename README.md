@@ -1,75 +1,92 @@
-# XAMP for iPhone — UI MVP
+# XAMP for iPhone — XAMP Core 0.4.0
 
-原生 SwiftUI 互動介面原型。三個分頁、Liquid Glass MiniPlayer、專輯與歌曲瀏覽，以及完整播放頁。
+原生 SwiftUI／iOS 26 播放器，已接上本機音樂匯入、C++ PCM 核心與系統背景播放控制。
 
-**目前是 UI 示範，不會播放音訊。** 內建歌曲、專輯名稱、格式及封面都是示範資料；未接上桌面版音訊核心、背景播放或 DAC 輸出。
+![Monochrome 播放頁](docs/screenshots/monochrome-player-light.png)
 
-## 畫面
+## 開始使用
 
-| 音樂庫（深色） | 播放頁 |
-| --- | --- |
-| <img src="docs/screenshots/library-dark.png" width="280" alt="深色音樂庫"> | <img src="docs/screenshots/now-playing-dark.png" width="280" alt="完整播放頁"> |
+1. 安裝 CMake、Ninja 後，先執行 `python3 Scripts/build_core.py` 產生核心 XCFramework，再用 Xcode 26 或更新版本開啟 `XampIOS.xcodeproj`，選擇 XampIOS scheme 與 iPhone Simulator，按 Run。
+2. 點 Home 播放頁更多選單中的「匯入音樂」、Library 的「＋」，或空音樂庫的「匯入音樂」。可從「檔案」多選音樂；雲端提供者須能讀取或下載檔案。
+3. 從 Library 開啟專輯，點歌曲或 Play 播放；點深色 MiniPlayer 或 Home 可開啟完整播放頁。
 
-[淺色音樂庫](docs/screenshots/library-light.png) · [播放清單](docs/screenshots/playlists-dark.png)
+Simulator 不需要 Developer 簽署。裝到自己的 iPhone 時，在 Signing & Capabilities 選擇自己的 Team。專案無第三方 Swift 套件、CocoaPods 或 XcodeGen 相依；C++ 核心與 TagLib 原始碼保存在 `Vendor/XampCore`。目前提供 iPhone arm64 與 Apple Silicon Simulator arm64，詳見 [核心移植說明](docs/CORE-PORT.md)。
 
-## 開啟
+文字大小預設使用「設計標準」，維持參考版面比例；需要依 iPhone 的大字級顯示時，在 XAMP「設定 → 文字大小」選「跟隨系統」。兩者都不更動全系統設定。
 
-使用 Xcode 26 或更新版本開啟 **`XampIOS.xcodeproj`**，選擇 **XampIOS** scheme 與 iPhone 模擬器，按 Run。部署目標為 iOS / iPadOS 26.0 以上。
+## 已完成
 
-不需要 CocoaPods、第三方 Swift 套件或 XcodeGen。Simulator 不需要 Apple Developer 簽署；若要裝到自己的 iPhone，請在 Signing & Capabilities 選擇自己的 Team。
+- 音樂複製至 App 的 Application Support/XAMP/Music，重新開啟後會載入音樂庫。
+- 讀取歌曲標題、演出者、專輯與時長；沒有標籤時使用檔名與預設欄位。優先讀取音樂內嵌封面，沒有圖片時使用原創黑白預設圖案。
+- C++ PcmPlayer／AudioToolbox 解碼／RemoteIO 實際播放、暫停、上一首／下一首、拖曳定位；MiniPlayer 與完整播放頁共用真實狀態。
+- 播完接續下一首，清單最後一首結束後停止；手動切歌可循環。支援隨機切歌與單曲重複。
+- 播放清單、喜歡的歌曲保存為原子寫入的 JSON 索引。匯入採 UUID 檔名，不以外部路徑作長期存取。
+- 逐檔驗證格式，部分匯入失敗會列出檔名；無法寫入索引時回復匯入並清理新副本。
+- 音訊中斷與耳機拔除時暫停，媒體服務重設時提示重新播放。
+- 背景與鎖定播放：啟用 audio 背景模式；鎖定畫面／控制中心提供歌曲、演出者、專輯、封面、時長與進度。
+- 系統播放／暫停、上一首／下一首、進度定位與 App 共用同一播放狀態；只有一首歌時停用系統切歌控制。
+- 在「檔案」與 Finder 檔案分享可存取 XAMP Documents；播放用副本保存在 App 私有資料區。
+- Monochrome UI：Inter 字體、黑白灰介面、方形封面、黑色圓形播放鍵、四分頁與深色 MiniPlayer。
+- 實際音樂檔的黑白可定位波形；讀取失敗時使用原生 Slider。
 
-## 可以操作的介面
+匯入會建立副本；重複匯入目前會形成獨立歌曲。移除 App 會移除 App 內的音樂副本，請自行保留原始音樂。
 
-- 音樂庫：專輯／歌曲切換、專輯詳情、示範播放與隨機選曲。
-- 播放清單：建立清單、加入歌曲、移除清單、喜歡的歌曲。
-- 搜尋：即時搜尋歌名、演出者或專輯，包含繁體中文。
-- MiniPlayer：展開、示範播放／暫停、下一首。
-- 完整播放頁：進度拖曳、上一首／下一首、喜歡、隨機／重複狀態、佇列排序。
-- 檔案選取：開啟系統選檔介面，將選取的檔名加入本次預覽；不複製或保存音樂檔案。
-- 設定：跟隨系統／淺色／深色外觀、還原示範資料。
+## 目前範圍
 
-播放狀態與進度都是介面展示；進度不會隨時間自動前進。除了外觀選擇，資料變更只保留於本次 App 執行期間。
+格式支援取決於 iOS 原生解碼器，受保護或損壞的音訊會被拒絕。已用無聲 WAV 進行自動化播放測試，並在 iPhone 17 Simulator 透過系統選檔器匯入 XAMP.mp3，確認真實播放進度、暫停與定位至 1:44。尚未實作 DSD／DoP、桌面版 DSP、升頻、bit-perfect 保證與 App 內刪歌。USB DAC、實際來電／Siri、耳機按鍵與長時間背景播放仍需真機驗收。
 
-## 命令列
+背景播放使用正常音訊背景權限，沒有靜音保活。暫停後 App 可由系統掛起；從鎖定畫面按播放會恢復音訊。中斷後採手動恢復，避免來電／Siri 結束時意外出聲。使用者強制結束 App 或重新開機後，須重新開啟 App 選曲。音樂副本採首次解鎖後可讀的加密保護等級，以便鎖定後切到下一首；重開機後仍須先解鎖一次。
+
+舊 UI 預覽截圖保存在 `docs/screenshots/`，不代表目前空音樂庫或輸出狀態。設計規範見 [MASTER.md](design-system/xamp-ios/MASTER.md)，驗收紀錄見 [docs/UI-DESIGN.md](docs/UI-DESIGN.md)。
+
+## 編譯與測試
 
 ```sh
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 xcodebuild -project XampIOS.xcodeproj -scheme XampIOS \
   -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+  -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES build
 ```
-
-執行模型測試時，將目的地換成已安裝的 iPhone Simulator：
 
 ```sh
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 xcodebuild -project XampIOS.xcodeproj -scheme XampIOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -destination 'platform=iOS Simulator,name=iPhone 17,arch=arm64' \
   -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO test
 ```
 
-新增 Swift 檔案後，可在 Xcode 加入 target，或執行 `python3 Scripts/generate_project.py` 重建專案檔。產生器保留穩定 object IDs，並建立共用 scheme。
+測試使用暫存目錄與無聲 PCM WAV，驗證匯入後刪除來源仍能播放、索引重載、播放／暫停／定位、接續與重複、損壞檔案、越界路徑、儲存回復與背景執行緒中斷通知。範例音樂庫只用於 Preview 與單元測試。
 
-## 驗證
+2026-10-31：13 項測試通過，最新 Simulator 編譯成功。實測 MP3 副本與來源 SHA-256 相同，索引時長 209.27 秒。測試音樂只留在本機模擬器，未加入 repo。
 
-Xcode 26.6／iOS 26.5 Simulator 編譯成功，7 項 Swift Testing 模型測試通過。已在 iPhone 17 模擬器確認深淺色音樂庫、中文搜尋、新增清單、加入歌曲、喜歡狀態、進度拖曳與播放佇列。
+背景控制階段共 18 項測試通過，涵蓋遠端播放／暫停／定位／切歌／停止、中斷、服務重設、解碼失敗與失敗播放清除系統資訊，以及 MediaPlayer 在背景執行緒呼叫封面與控制 handler 的回歸驗證。測試與 Preview 預設不註冊系統遠端控制；App 的正式入口會啟用。
 
-實機、最大輔助字級、減少動態效果及小尺寸裝置仍待完整驗收；橫向播放頁目前採可捲動雙欄配置，仍需進一步調整可視範圍。
+手動測試系統播放器時使用上述 ad hoc Simulator 簽章，不需要開發者憑證；完全停用簽章會缺少系統識別 App 所需的 application-identifier。iPhone 17／iOS 26.5 Simulator 已確認 MP3 播放、切到主畫面與鎖定後返回仍在播放，MediaRemote 收到正確 App ID、歌曲、封面、進度及可用指令。但該模擬器仍將系統播放狀態判定為 Paused，未呈現鎖定控制卡片，因此鎖定畫面按鈕的完整操作仍須真機驗收，不能以單元測試當成這項驗收完成。
+
+背景返回後進度已前進至 2:19，並手動暫停於 2:26：[驗收截圖](docs/screenshots/background-return-playback.png)。
+
+霧白唱片 UI 階段：19 項測試通過，新增檔案波形讀取／靜音與無效檔案驗證。iPhone 17 與 375pt iPhone SE Simulator 已檢查一般字級，SE 直向／橫向播放控制完整可見；實際點按波形從播放開頭定位到 1:45。最大輔助字級已檢查文字換行，但完整捲動／VoiceOver 流程、減少動態效果與 iPad 仍須進一步人工驗收。新版已以現有開發憑證安裝並啟動於已連接的 iPhone 17 Pro；真機鎖定控制仍未完成驗收。
+
+新增 Swift 檔案後，可在 Xcode 加入 target，或執行 `python3 Scripts/generate_project.py` 重建專案檔。`XampIOS/Resources/Info.plist` 是檔案分享設定的明確來源。
+
+## XAMP Core 0.4.0
+
+已接上五個模組的 iOS PCM 建置 profile：沿用 AudioFormat、TrackInfo、AudioBuffer 與 TaglibMetadataReader，並新增 iOS 解碼、RemoteIO 輸出及輕量播放器後端。匯入、封面、波形、播放與既有系統遠端控制已整合。
+
+26 項測試在模擬器及 iPhone 17 Pro 真機全部通過，涵蓋 24-bit／96 kHz FLAC 的 Unicode 標籤、ReplayGain、封面、實際 PCM 樣本、seek／EOF 及原生生命週期。Release 0.4.0 (4) 已完成開發簽署並安裝、啟動於 iPhone。實際鎖屏按鈕、長時間背景播放、USB DAC 仍待人工驗收。
+
+桌面版完整播放器、DSP、FFmpeg／BASS、CUE、NTFS 與 DSD／DoP 尚未全部移植；這版使用 iOS 系統解碼器與浮點 PCM 輸出，未宣稱 bit-perfect。建置與後續移植範圍見 [CORE-PORT.md](docs/CORE-PORT.md)。
 
 ## 結構
 
-```text
-XampIOS/App/          App 與共享狀態的入口
-XampIOS/Models/       音樂庫、播放清單與 UI 播放狀態
-XampIOS/Components/   原創示範封面與歌曲列
-XampIOS/Views/        原生 SwiftUI 畫面
-XampIOS/Resources/    色彩與 XAMP 品牌標誌
-Tests/               搜尋、佇列與清單的模型測試
-Scripts/             無相依套件的 Xcode 專案產生器
-```
+- `XampIOS/Audio/LocalAudioPlayer.swift`：播放與系統音訊通知。
+- `XampIOS/Audio/NowPlayingController.swift`：鎖定畫面資訊、封面與系統遠端控制。
+- `XampIOS/Models/MusicLibraryStore.swift`：協調檔案存取、複製、驗證與索引。
+- `XampIOS/Models/LibraryModel.swift`：播放佇列與介面共享狀態。
+- `XampIOS/Components/`、`XampIOS/Views/`：原生 SwiftUI 介面。
 
-下一階段再建立播放器服務邊界，整合 C/C++ 解碼與 DSP、iOS 音訊工作階段、背景／鎖屏播放與 USB DAC 真機驗證。
+預設封面為 SwiftUI Canvas 原創圖案；XAMP 標誌沿用 billlin0904/xamp2 的原始素材與 MIT 授權。商業音樂檔不會加入 Git；`Tests/Fixtures` 只保存自行產生的兩秒 FLAC 測試訊號。
 
-## 設計與素材
+Monochrome 階段：21 項測試通過，包含 Inter 字體打包註冊與無封面時不中斷播放。實際 XAMP.mp3 已成功讀到內嵌封面；介面保留歌曲圖片的原色。字體來自 [Inter 官方 v4.1](https://github.com/rsms/inter/releases/tag/v4.1)，授權隨 App 保留於 `XampIOS/Resources/Fonts/Inter-LICENSE.txt`。
 
-設計參考與驗收紀錄見 [docs/UI-DESIGN.md](docs/UI-DESIGN.md)。所有示範封面由 SwiftUI Canvas 原創繪製；不含第三方專輯圖片或音樂。XAMP 標誌沿用 `billlin0904/xamp2` 的原始素材與 MIT 授權。
+0.3.1：22 項測試通過。新增 SwiftUI 真實渲染尺寸回歸測試，驗證系統 Large／xxxLarge／最大輔助字級下「設計標準」尺寸一致，「跟隨系統」仍會放大。Simulator 保持 xxxLarge 時，播放頁、Hotlist 與分頁列已實際確認恢復標準字級；已將修正版安裝到 iPhone 17 Pro。

@@ -3,132 +3,148 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var showTracks = false
-
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 154), spacing: 20)]
-    }
-
+    @State private var showSongs = false
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("把喜歡的音樂，帶在身邊。").font(.subheadline).foregroundStyle(Color("SecondaryText"))
-                        Text("\(model.albums.count) 張專輯 · \(model.tracks.count) 首歌曲")
-                            .font(.caption).foregroundStyle(Color("SecondaryText"))
-                    }
-                    Spacer(minLength: 12)
-                    DemoBadge()
+            VStack(alignment: .leading, spacing: 24) {
+                HStack {
+                    Text("Library").font(.inter(.title, weight: .bold))
+                    Spacer()
+                    Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44).accessibilityIdentifier("importMusic")
+                    Button("設定", systemImage: "line.3.horizontal.decrease") { model.showSettings = true }
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44)
                 }
-
-                if model.tracks.isEmpty {
+                HStack {
+                    Text("Albums").font(.inter(.title3, weight: .semibold))
+                    Spacer()
+                    Button("All songs") { showSongs = true }.font(.inter(.subheadline))
+                        .foregroundStyle(Color("SecondaryText")).frame(minHeight: 44)
+                }
+                if model.albums.isEmpty {
                     ContentUnavailableView {
-                        Label("你的音樂，從這裡開始", systemImage: "music.note")
-                    } description: {
-                        Text("從「檔案」選取音樂，或先探索示範音樂庫。")
-                    } actions: {
-                        Button("選取音樂檔案") { model.showFilePicker = true }.buttonStyle(.borderedProminent)
-                        Button("載入示範資料") { model.resetDemo() }
+                        Label("你的音樂庫還是空的", systemImage: "music.note")
+                    } description: { Text("匯入本機檔案，開始收藏音樂。") }
+                    actions: {
+                        Button("匯入音樂") { model.showFilePicker = true }
+                            .buttonStyle(.borderedProminent).foregroundStyle(Color("OnAccent"))
                     }
                 } else {
-                    Picker("瀏覽方式", selection: $showTracks) {
-                        Text("專輯").tag(false)
-                        Text("歌曲").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-
-                    if showTracks {
-                        LazyVStack(spacing: 8) {
-                            ForEach(model.tracks) { track in
-                                TrackRow(track: track)
-                                Divider()
-                            }
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: 20) {
-                            HStack {
-                                Text("最近加入").font(.title2.weight(.bold))
-                                Spacer()
-                                Text("示範收藏").font(.caption).foregroundStyle(Color("SecondaryText"))
-                            }
-                            LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
-                                ForEach(model.albums) { album in
-                                    NavigationLink {
-                                        AlbumDetailView(album: album)
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 10) {
-                                            ArtworkView(style: album.artwork)
-                                            Text(album.title).font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(2)
-                                            Text(album.artist).font(.subheadline).foregroundStyle(Color("SecondaryText")).lineLimit(1)
-                                        }
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("\(album.title)，\(album.artist)，\(album.tracks.count) 首")
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 250 : 140), spacing: 20)], alignment: .leading, spacing: 28) {
+                        ForEach(model.albums) { album in
+                            NavigationLink { AlbumDetailView(album: album) } label: {
+                                VStack(alignment: .leading, spacing: 9) {
+                                    if let first = album.tracks.first { TrackArtwork(track: first, cornerRadius: 22) }
+                                    Text(album.title).font(.inter(.headline, weight: .semibold))
+                                        .foregroundStyle(Color("PrimaryText")).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                                    Text(album.artist).font(.inter(.subheadline)).foregroundStyle(Color("SecondaryText"))
+                                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                                 }
                             }
+                            .buttonStyle(QuietPressStyle())
+                            .accessibilityLabel("\(album.title)，\(album.artist)，\(album.tracks.count) 首")
                         }
                     }
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
+            .frame(maxWidth: 760).frame(maxWidth: .infinity)
+            .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 28)
         }
-        .navigationTitle("音樂庫")
-        .toolbar { LibraryToolbar() }
-        .background(Color(.systemBackground))
+        .scrollIndicators(.hidden)
+        .background(Color("Canvas"))
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(isPresented: $showSongs) {
+            TrackCollectionView(title: "All songs", tracks: model.tracks)
+        }
     }
 }
 
 struct AlbumDetailView: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let album: Album
+    @State private var showLocalInfo = false
+    @State private var showOutput = false
 
     var body: some View {
-        List {
-            Section {
-                VStack(spacing: 16) {
-                    ArtworkView(style: album.artwork).frame(maxWidth: 260)
-                    VStack(spacing: 4) {
-                        Text(album.title).font(.title2.weight(.bold)).multilineTextAlignment(.center)
-                        Text(album.artist).font(.body).foregroundStyle(Color("SecondaryText"))
-                        Text("\(album.tracks.count) 首歌曲 · 示範專輯").font(.caption).foregroundStyle(Color("SecondaryText"))
+        ScrollView {
+            VStack(spacing: 20) {
+                HStack {
+                    Button("返回音樂庫", systemImage: "chevron.left") { dismiss() }
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                    Spacer()
+                    Button("搜尋", systemImage: "magnifyingglass") { model.selectedTab = .search }
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                }
+                .font(.system(size: 21, weight: .regular))
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20)) : AnyLayout(HStackLayout(alignment: .center, spacing: 22))) {
+                    if let first = album.tracks.first {
+                        TrackArtwork(track: first, cornerRadius: 22)
+                            .frame(width: typeSize.isAccessibilitySize ? 104 : 132, height: typeSize.isAccessibilitySize ? 104 : 132)
+                            .shadow(color: .black.opacity(0.10), radius: 16, y: 12)
                     }
-                    ViewThatFits(in: .horizontal) {
-                        HStack { albumActions }
-                        VStack { albumActions }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Album · \(album.tracks.count) \(album.tracks.count == 1 ? "song" : "songs")")
+                            .font(.inter(.caption)).foregroundStyle(Color("SecondaryText"))
+                        Text(album.title).font(.inter(.title2, weight: .bold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button { model.searchQuery = album.artist; model.selectedTab = .search } label: {
+                            Text(album.artist).font(.inter(.subheadline)).foregroundStyle(Color("SecondaryText"))
+                                .underline(pattern: .dot)
+                        }
+                        .buttonStyle(QuietPressStyle()).accessibilityLabel("搜尋演出者 \(album.artist)")
+                        HStack(spacing: 10) {
+                            Menu {
+                                ForEach(model.playlists) { playlist in
+                                    Button(playlist.title) { for track in album.tracks { model.add(track, to: playlist.id) } }
+                                }
+                                Button("建立專輯播放清單", systemImage: "plus") {
+                                    model.addPlaylist(album.title)
+                                    if let last = model.playlists.last { for track in album.tracks { model.add(track, to: last.id) } }
+                                }
+                            } label: {
+                                Image(systemName: "music.note")
+                                    .frame(width: 25, height: 25)
+                                    .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(lineWidth: 1.1) }
+                                    .overlay(alignment: .topTrailing) {
+                                        Image(systemName: "plus").font(.system(size: 11, weight: .medium))
+                                            .padding(2).background(Color("Canvas")).offset(x: 6, y: -6)
+                                    }
+                                    .frame(width: 44, height: 44)
+                            }
+                                .accessibilityLabel("加入播放清單")
+                            Button("本機檔案資訊", systemImage: "arrow.down.circle") { showLocalInfo = true }
+                                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                            Menu {
+                                Button("輸出資訊", systemImage: "hifispeaker") { showOutput = true }
+                                Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
+                            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 30).overlay { Capsule().strokeBorder(lineWidth: 1.3) } }
+                                .frame(minHeight: 44).accessibilityLabel("專輯選項")
+                        }
+                        .font(.system(size: 21)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.bottom, 4)
+                CollectionActions(tracks: album.tracks)
+                LazyVStack(spacing: 4) {
+                    ForEach(Array(album.tracks.enumerated()), id: \.element.id) { index, track in
+                        TrackRow(track: track, collection: album.tracks, showArtwork: false, index: index)
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .padding(.top, 4)
             }
-            Section("歌曲") {
-                ForEach(album.tracks) { track in TrackRow(track: track, collection: album.tracks) }
-            }
-            Section {
-                Text("UI 示範資料，尚未接上音訊播放。").font(.footnote).foregroundStyle(Color("SecondaryText"))
-            }
+            .frame(maxWidth: 760).frame(maxWidth: .infinity)
+            .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
         }
-        .navigationTitle("專輯")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    @ViewBuilder private var albumActions: some View {
-        Button("播放示範", systemImage: "play.fill") {
-            if let first = album.tracks.first { model.select(first, from: album.tracks) }
+        .scrollIndicators(.hidden).background(Color("Canvas"))
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showOutput) { OutputPreviewView() }
+        .alert("已儲存於本機", isPresented: $showLocalInfo) {
+            Button("完成", role: .cancel) {}
+        } message: {
+            Text("這張專輯的 \(album.tracks.count) 首歌曲已複製到 XAMP，可以離線播放。")
         }
-        .buttonStyle(.borderedProminent)
-        .frame(minHeight: 44)
-        Button("隨機播放", systemImage: "shuffle") {
-            let order = album.tracks.shuffled()
-            if let first = order.first { model.select(first, from: order) }
-            model.shuffle = true
-        }
-        .buttonStyle(.bordered)
-        .frame(minHeight: 44)
     }
 }

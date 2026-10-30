@@ -1,17 +1,23 @@
+import AVFoundation
+import UIKit
+import MediaPlayer
+import Foundation
 import Testing
+import SwiftUI
+import XampCore
 @testable import XampIOS
 
 @MainActor
 struct LibraryModelTests {
     @Test func searchMatchesChineseTitleAndCaseInsensitiveArtist() {
-        let model = LibraryModel()
+        let model = LibraryModel(useDemo: true)
         #expect(model.results(for: " 潮汐 ").map(\.id) == ["ocean-1"])
         #expect(model.results(for: "blue hour").map(\.id) == ["ocean-1"])
         #expect(model.results(for: " \n ").isEmpty)
     }
 
     @Test func skipWrapsAndResetsProgress() {
-        let model = LibraryModel()
+        let model = LibraryModel(useDemo: true)
         model.skip(-1)
         #expect(model.currentID == model.queue.last)
         #expect(model.progress == 0)
@@ -20,7 +26,7 @@ struct LibraryModelTests {
     }
 
     @Test func playlistNamesAreTrimmedAndEmptyNamesRejected() {
-        let model = LibraryModel()
+        let model = LibraryModel(useDemo: true)
         let count = model.playlists.count
         model.addPlaylist(" \n ")
         #expect(model.playlists.count == count)
@@ -29,7 +35,7 @@ struct LibraryModelTests {
     }
 
     @Test func addingSameTrackToPlaylistDoesNotDuplicateIt() {
-        let model = LibraryModel()
+        let model = LibraryModel(useDemo: true)
         model.addPlaylist("測試")
         let id = model.playlists.last!.id
         let track = model.tracks[0]
@@ -39,7 +45,7 @@ struct LibraryModelTests {
     }
 
     @Test func playNextInsertsDirectlyAfterCurrentItem() {
-        let model = LibraryModel()
+        let model = LibraryModel(useDemo: true)
         let item = model.tracks.last!
         model.playNext(item)
         #expect(model.queue[1] == item.id)
@@ -47,7 +53,7 @@ struct LibraryModelTests {
     }
 
     @Test func favoriteCanBeAddedAndRemoved() {
-        let model = LibraryModel()
+        let model = LibraryModel(useDemo: true)
         let item = model.tracks[0]
         model.toggleFavorite(item)
         #expect(model.favorites.contains(item.id))
@@ -56,12 +62,392 @@ struct LibraryModelTests {
     }
 
     @Test func resetRestoresDemoAndPausesPreview() {
-        let model = LibraryModel()
+        let model = LibraryModel(useDemo: true)
         model.addPlaylist("臨時")
-        model.isPlaying = true
         model.resetDemo()
         #expect(model.playlists.count == DemoLibrary.playlists.count)
         #expect(!model.isPlaying)
         #expect(model.queue == DemoLibrary.tracks.map(\.id))
+    }
+}
+
+// These integration tests use app-owned temporary directories and silent PCM fixtures.
+@MainActor @Suite(.serialized)
+struct LocalMusicIntegrationTests {
+    private func fixture(_ name: String = "local.wav", seconds: Double = 2) throws -> (URL, URL) {
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent(name)
+        let frames = UInt32(seconds * 44100)
+        var data = Data()
+        func ascii(_ value: String) { data.append(contentsOf: value.utf8) }
+        func u16(_ value: UInt16) { var v = value.littleEndian; withUnsafeBytes(of: &v) { data.append(contentsOf: $0) } }
+        func u32(_ value: UInt32) { var v = value.littleEndian; withUnsafeBytes(of: &v) { data.append(contentsOf: $0) } }
+        ascii("RIFF"); u32(36 + frames * 2); ascii("WAVEfmt "); u32(16)
+        u16(1); u16(1); u32(44100); u32(88200); u16(2); u16(16)
+        ascii("data"); u32(frames * 2); data.append(Data(count: Int(frames * 2)))
+        try data.write(to: source)
+        return (root, source)
+    }
+
+    @Test func importCopiesFilesAndRestoresLibraryAndPlaylists() async throws {
+        let (root, source) = try fixture("原始歌曲.wav")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let libraryRoot = root.appendingPathComponent("Library")
+        let model = LibraryModel(storageRoot: libraryRoot)
+        #expect(model.tracks.isEmpty)
+        await model.importFiles([source])
+        let track = try #require(model.tracks.first)
+        #expect(!track.isDemo)
+        #expect(track.title == "原始歌曲")
+        #expect(abs((track.duration ?? 0) - 2) < 0.1)
+        try FileManager.default.removeItem(at: source)
+        model.addPlaylist("收藏")
+        model.add(track, to: try #require(model.playlists.first?.id))
+        model.toggleFavorite(track)
+        let restored = LibraryModel(storageRoot: libraryRoot)
+        #expect(restored.tracks == model.tracks)
+        #expect(restored.playlists.first?.trackIDs == [track.id])
+        #expect(restored.favorites == [track.id])
+        restored.select(track)
+        defer { restored.audio.stop() }
+        #expect(restored.isPlaying)
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(restored.progress > 0)
+        restored.togglePlayback()
+        let paused = restored.progress
+        #expect(!restored.isPlaying)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(abs(restored.progress - paused) < 0.05)
+        restored.seek(1.2)
+        #expect(abs(restored.progress - 1.2) < 0.05)
+        restored.togglePlayback()
+        #expect(restored.isPlaying)
+    }
+
+    @Test func partialImportRejectsInvalidAudioAndCleansUpCopies() async throws {
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let invalid = root.appendingPathComponent("broken.mp3")
+        try Data("not audio".utf8).write(to: invalid)
+        let store = MusicLibraryStore(root: root.appendingPathComponent("Library"))
+        let report = await store.importFiles([invalid, source])
+        #expect(report.tracks.count == 1)
+        #expect(report.failures == ["broken.mp3"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: store.mediaDirectory.path).count == 1)
+    }
+
+    @Test func invalidPathsCannotEscapeMusicDirectory() {
+        let store = MusicLibraryStore(root: URL.temporaryDirectory)
+        var track = DemoLibrary.tracks[0]
+        track.localFilename = "../outside.wav"
+        #expect(store.mediaURL(for: track) == nil)
+    }
+
+    @Test func endOfTrackAdvancesAndSingleRepeatKeepsCurrentTrack() async throws {
+        let (root, source) = try fixture(seconds: 0.3)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let second = root.appendingPathComponent("second.wav")
+        try FileManager.default.copyItem(at: source, to: second)
+        let model = LibraryModel(storageRoot: root.appendingPathComponent("Library"))
+        await model.importFiles([source, second])
+        #expect(model.tracks.count == 2)
+        let first = try #require(model.tracks.first)
+        model.select(first)
+        defer { model.audio.stop() }
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(model.currentID == model.tracks.last?.id)
+        model.repeatEnabled = true
+        model.select(first)
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(model.currentID == first.id)
+        #expect(model.isPlaying)
+    }
+
+    @Test func failedIndexWriteRollsBackImportedFiles() async throws {
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let libraryRoot = root.appendingPathComponent("Library")
+        let model = LibraryModel(storageRoot: libraryRoot)
+        try FileManager.default.createDirectory(at: libraryRoot.appendingPathComponent("library.json"), withIntermediateDirectories: true)
+        await model.importFiles([source])
+        #expect(model.tracks.isEmpty)
+        #expect(model.importNotice != nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: libraryRoot.appendingPathComponent("Music").path).isEmpty)
+    }
+    @Test func backgroundInterruptionPausesPlayback() async throws {
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryModel(storageRoot: root.appendingPathComponent("Library"))
+        await model.importFiles([source])
+        model.select(try #require(model.tracks.first))
+        defer { model.audio.stop() }
+        #expect(model.isPlaying)
+        await Task.detached {
+            NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil,
+                userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+        }.value
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!model.isPlaying)
+    }
+
+    @Test func remoteControlsPublishAndDriveTheRealTransport() async throws {
+        let (root, source) = try fixture(seconds: 6)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let second = root.appendingPathComponent("second.wav")
+        try FileManager.default.copyItem(at: source, to: second)
+        let model = LibraryModel(storageRoot: root.appendingPathComponent("Library"))
+        #expect(!model.nowPlaying.perform(.play))
+        await model.importFiles([source, second])
+        let first = try #require(model.tracks.first)
+        model.select(first)
+        defer { model.audio.stop() }
+        #expect(model.nowPlaying.state?.trackID == first.id)
+        #expect(model.nowPlaying.information[MPMediaItemPropertyTitle] as? String == first.title)
+        #expect(model.nowPlaying.information[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 1)
+        #expect(model.nowPlaying.state?.queueCount == 2)
+        #expect(model.nowPlaying.perform(.pause))
+        #expect(!model.isPlaying)
+        #expect(model.nowPlaying.information[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 0)
+        #expect(model.nowPlaying.perform(.seek(2.5)))
+        #expect(abs(model.progress - 2.5) < 0.05)
+        #expect(model.nowPlaying.information[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double == 2.5)
+        #expect(!model.nowPlaying.perform(.seek(.nan)))
+        #expect(model.nowPlaying.perform(.play))
+        #expect(model.isPlaying)
+        // AVAudioPlayer resumes on an audio render boundary (a few ms either side).
+        #expect(abs(model.progress - 2.5) < 0.05)
+        #expect(model.nowPlaying.perform(.next))
+        #expect(model.currentID == model.tracks[1].id)
+        #expect(model.nowPlaying.state?.queueIndex == 1)
+        #expect(model.nowPlaying.perform(.previous))
+        #expect(model.currentID == first.id)
+        #expect(model.nowPlaying.perform(.stop))
+        #expect(!model.isPlaying)
+        #expect(model.progress == 0)
+    }
+
+    @Test func interruptionAndMediaResetUpdateSystemMetadata() async throws {
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryModel(storageRoot: root.appendingPathComponent("Library"))
+        await model.importFiles([source])
+        model.select(try #require(model.tracks.first))
+        defer { model.audio.stop() }
+        NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil,
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.nowPlaying.state?.isPlaying == false)
+        #expect(model.nowPlaying.information[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 0)
+        #expect(model.nowPlaying.perform(.play))
+        NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.nowPlaying.state == nil)
+        #expect(model.nowPlaying.information.isEmpty)
+        #expect(!model.nowPlaying.perform(.play))
+        #expect(model.importNotice != nil)
+    }
+
+    @Test func failedPlaybackNeverPublishesStaleNowPlayingItem() async throws {
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = root.appendingPathComponent("Library")
+        let model = LibraryModel(storageRoot: library)
+        await model.importFiles([source])
+        let track = try #require(model.tracks.first)
+        model.select(track)
+        #expect(model.nowPlaying.state != nil)
+        model.audio.stop()
+        try FileManager.default.removeItem(at: try #require(MusicLibraryStore(root: library).mediaURL(for: track)))
+        model.select(track)
+        #expect(!model.isPlaying)
+        #expect(model.nowPlaying.state == nil)
+        #expect(!model.nowPlaying.perform(.play))
+    }
+
+    @Test func mediaPlayerCallbacksAreSafeOnBackgroundQueues() async throws {
+        let image = try #require(UIImage(systemName: "music.note"))
+        let provider = NowPlayingController.artworkProvider(image)
+        let width = await Task.detached { provider(CGSize(width: 64, height: 64)).size.width }.value
+        #expect(width > 0)
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryModel(storageRoot: root.appendingPathComponent("Library"))
+        await model.importFiles([source])
+        model.select(try #require(model.tracks.first))
+        defer { model.audio.stop() }
+        let controller = model.nowPlaying
+        let result = await Task.detached { NowPlayingController.dispatch(.pause, to: controller).rawValue }.value
+        #expect(result == MPRemoteCommandHandlerStatus.success.rawValue)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!model.isPlaying)
+        #expect(model.nowPlaying.state?.isPlaying == false)
+    }
+
+    @Test func decodingFailureClearsSystemPlayerAndStopsAudio() async throws {
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryModel(storageRoot: root.appendingPathComponent("Library"))
+        await model.importFiles([source])
+        model.select(try #require(model.tracks.first))
+        #expect(model.nowPlaying.state != nil)
+        model.audio.onError?("測試解碼失敗")
+        #expect(!model.isPlaying)
+        #expect(model.audio.duration == 0)
+        #expect(model.nowPlaying.state == nil)
+        #expect(model.nowPlaying.information.isEmpty)
+        #expect(model.importNotice == "測試解碼失敗")
+    }
+
+    @Test func waveformReadsTheRealFileAndPreservesSilence() async throws {
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let samples = try await Task.detached { try WaveformSamples.read(source) }.value
+        #expect(samples.count == 96)
+        #expect(samples.allSatisfy { $0.isFinite && $0 == 0 })
+        let corrupt = root.appendingPathComponent("broken-waveform.mp3")
+        try Data("not audio".utf8).write(to: corrupt)
+        #expect(throws: (any Error).self) { try WaveformSamples.read(corrupt) }
+    }
+
+    @Test func interFontsAreBundledAndRegistered() throws {
+        for name in ["Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold"] {
+            #expect(try #require(UIFont(name: name, size: 17)).familyName == "Inter")
+        }
+    }
+
+    @Test func designTextSizeStaysStableAndSystemModeStillScales() throws {
+        func renderedSize(_ mode: AppTextSizeMode, systemSize: DynamicTypeSize) throws -> CGSize {
+            let content = VStack {
+                Text("Home").font(.inter(.caption2))
+                Text("Library").font(.inter(.title, weight: .bold))
+                Text("演出者 Artist").font(.inter(.body))
+            }
+            .fixedSize()
+            .appTextSize(mode)
+            .environment(\.dynamicTypeSize, systemSize)
+            return try #require(ImageRenderer(content: content).uiImage).size
+        }
+        let standard = try renderedSize(.design, systemSize: .large)
+        let enlargedDevice = try renderedSize(.design, systemSize: .xxxLarge)
+        let accessibilityDevice = try renderedSize(.design, systemSize: .accessibility5)
+        #expect(standard == enlargedDevice)
+        #expect(standard == accessibilityDevice)
+        let followingSystem = try renderedSize(.system, systemSize: .xxxLarge)
+        #expect(followingSystem.height > standard.height)
+        #expect(followingSystem.width > standard.width)
+    }
+
+    @Test func absentArtworkUsesFallbackWithoutInterruptingAudio() async throws {
+        let (root, source) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryModel(storageRoot: root.appendingPathComponent("Library"))
+        await model.importFiles([source])
+        let track = try #require(model.tracks.first)
+        model.select(track)
+        defer { model.audio.stop() }
+        let url = try #require(model.audioURL(for: track))
+        let image = await AlbumArtworkCache.shared.image(for: url)
+        #expect(image == nil)
+        #expect(model.isPlaying)
+        #expect(model.nowPlaying.state?.trackID == track.id)
+    }
+
+}
+
+
+private final class CoreFixtureBundle: NSObject {}
+
+@MainActor @Suite(.serialized)
+struct XampCoreIntegrationTests {
+    private func flac() throws -> URL {
+        try #require(Bundle(for: CoreFixtureBundle.self).url(forResource: "tagged-24bit-96k", withExtension: "flac", subdirectory: "Fixtures"))
+    }
+
+    @Test func sharedReaderExtractsUnicodeTagsReplayGainAndCover() throws {
+        let url = try flac()
+        let metadata = try CoreAudioMetadata.read(url)
+        #expect(metadata.title == "測試の音樂")
+        #expect(metadata.artist == "XAMP 測試")
+        #expect(metadata.album == "PCM Core 驗證")
+        #expect(metadata.sampleRate == 96000)
+        #expect(abs(metadata.duration - 2) < 0.01)
+        #expect(metadata.replayGainTrack == -3.25)
+        let data = try #require(CoreAudioMetadata.artwork(url))
+        #expect(UIImage(data: data) != nil)
+    }
+
+    @Test func decoderPreservesStereoSamplesAndSeekAndEnforcesChunkLimit() throws {
+        let decoder = XAMPCoreDecoder()
+        try decoder.load(url: flac(), sampleRate: 96000)
+        let first = try decoder.read(frames: 1024)
+        #expect(first.count == 1024 * 2 * MemoryLayout<Float>.size)
+        let values = first.withUnsafeBytes { raw in
+            stride(from: 0, to: raw.count, by: 4).map { raw.loadUnaligned(fromByteOffset: $0, as: Float.self) }
+        }
+        #expect(values.allSatisfy { $0.isFinite && abs($0) <= 1 })
+        #expect((values.map(abs).max() ?? 0) > 0.08)
+        for frame in 0..<1024 { #expect(abs(values[frame * 2] - values[frame * 2 + 1]) < 0.000001) }
+        try decoder.seek(to: 0)
+        #expect(try decoder.read(frames: 1024) == first)
+        try decoder.seek(to: 1.9)
+        var remaining = 0
+        while true {
+            let data = try decoder.read(frames: 8192)
+            if data.isEmpty { break }
+            remaining += data.count / 8
+        }
+        #expect(abs(remaining - 9600) < 2)
+        #expect(throws: (any Error).self) { try decoder.read(frames: 8193) }
+        #expect(throws: (any Error).self) { try decoder.seek(to: .nan) }
+        #expect(throws: (any Error).self) { try decoder.load(url: flac(), sampleRate: .nan) }
+    }
+
+    @Test func flacImportUsesSharedMetadataAndNativePlaybackAndWaveform() async throws {
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = LibraryModel(storageRoot: root)
+        await model.importFiles([try flac()])
+        let track = try #require(model.tracks.first)
+        #expect(track.title == "測試の音樂")
+        #expect(track.artist == "XAMP 測試")
+        #expect(track.format == "FLAC")
+        model.select(track)
+        defer { model.audio.stop() }
+        #expect(model.isPlaying)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(model.progress > 0)
+        #expect(model.nowPlaying.perform(.pause))
+        #expect(!model.isPlaying)
+        #expect(model.nowPlaying.perform(.seek(1)))
+        #expect(abs(model.progress - 1) < 0.01)
+        #expect(model.nowPlaying.perform(.play))
+        #expect(model.isPlaying)
+        let waveformURL = try flac()
+        let peaks = try await Task.detached { try WaveformSamples.read(waveformURL) }.value
+        #expect(peaks.count == 96)
+        #expect(peaks.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 })
+        #expect(peaks.contains { $0 > 0.5 })
+    }
+
+    @Test func repeatedNativeLoadStopAndInvalidLoadLeaveNoStaleTransport() throws {
+        let url = try flac()
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback)
+        try session.setActive(true)
+        let player = XAMPCorePlayer()
+        for _ in 0..<8 {
+            try player.load(url: url, sampleRate: session.sampleRate)
+            try player.play()
+            player.pause()
+            try player.seek(to: 1.5)
+            #expect(abs(player.position - 1.5) < 0.001)
+            player.stop()
+            #expect(!player.isPlaying)
+            #expect(player.duration == 0)
+        }
+        #expect(throws: (any Error).self) { try player.load(url: URL(fileURLWithPath: "/missing.flac"), sampleRate: session.sampleRate) }
+        #expect(!player.isPlaying)
+        #expect(player.duration == 0)
     }
 }

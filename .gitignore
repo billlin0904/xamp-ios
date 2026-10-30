@@ -7,3 +7,17 @@ xcuserdata/
 *.ipa
 *.dSYM/
 .swiftpm/
+.env
+.env.*
+*.p12
+*.p8
+*.mobileprovision
+*.cer
+*.key
+*.pem
+*.mp3
+*.m4a
+*.wav
+*.aiff
+*.flac
+!Tests/Fixtures/*.flac

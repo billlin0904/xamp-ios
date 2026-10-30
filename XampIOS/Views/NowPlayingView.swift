@@ -2,155 +2,145 @@ import SwiftUI
 
 struct NowPlayingView: View {
     @Environment(LibraryModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showQueue = false
     @State private var showOutput = false
 
     var body: some View {
-        NavigationStack {
-            GeometryReader { geometry in
-                let isWide = geometry.size.width > geometry.size.height && !typeSize.isAccessibilitySize
-                ScrollView {
+        GeometryReader { geometry in
+            let wide = geometry.size.width > geometry.size.height && !typeSize.isAccessibilitySize
+            let compact = geometry.size.height < 620
+            ScrollView {
+                VStack(spacing: 0) {
+                    header
                     if let track = model.currentTrack {
-                        Group {
-                            if isWide {
-                                HStack(alignment: .center, spacing: 36) {
-                                    cover(track).frame(maxWidth: 280)
-                                    controls(track).frame(maxWidth: 480)
+                        if wide {
+                            HStack(spacing: 32) {
+                                cover(track).frame(width: min(240, max(120, geometry.size.height - 100)))
+                                VStack(spacing: 18) {
+                                    identity(track)
+                                    waveform
+                                    transport(compact: true)
                                 }
-                            } else {
-                                VStack(spacing: 28) {
-                                    cover(track).frame(maxWidth: 360)
-                                    controls(track).frame(maxWidth: 480)
-                                }
+                                .frame(maxWidth: 440)
                             }
+                            .padding(.top, 10).padding(.horizontal, 28)
+                        } else {
+                            cover(track)
+                                .frame(width: min(geometry.size.width - 64, max(140, geometry.size.height * 0.40)))
+                                .padding(.top, compact ? 8 : 16)
+                            identity(track).padding(.top, compact ? 18 : 30)
+                            waveform.padding(.top, compact ? 18 : 30)
+                            transport(compact: compact).padding(.top, compact ? 18 : 24)
                         }
-                        .frame(maxWidth: 860)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 28)
-                        .padding(.top, isWide ? 8 : 24)
-                        .padding(.bottom, 28)
                     }
                 }
-                .scrollIndicators(.hidden)
+                .frame(maxWidth: 860).frame(maxWidth: .infinity)
+                .padding(.bottom, 16)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("正在播放")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("收合播放頁", systemImage: "chevron.down") { dismiss() }
-                }
-                ToolbarItem(placement: .topBarTrailing) { DemoBadge() }
-            }
-            .sheet(isPresented: $showQueue) { QueueView() }
-            .sheet(isPresented: $showOutput) { OutputPreviewView() }
+            .scrollIndicators(.hidden)
+            .accessibilityIdentifier("playerScroll")
         }
-        .presentationDragIndicator(.visible)
-        .presentationDetents([.large])
+        .background(Color("Canvas"))
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showQueue) { QueueView() }
+        .sheet(isPresented: $showOutput) { OutputPreviewView() }
+        .alert("播放訊息", isPresented: Binding(
+            get: { model.importNotice != nil && !model.showSettings },
+            set: { if !$0 { model.importNotice = nil } }
+        )) {
+            Button("知道了", role: .cancel) { model.importNotice = nil }
+        } message: { Text(model.importNotice ?? "") }
+    }
+
+    private var header: some View {
+        HStack {
+            Button("收合播放頁", systemImage: "chevron.down") {
+                if model.showPlayer { model.showPlayer = false }
+                else { model.selectedTab = .library }
+            }
+            .labelStyle(.iconOnly).frame(width: 44, height: 44)
+            Spacer()
+            Text("Now Playing").font(.inter(.headline, weight: .semibold))
+            Spacer()
+            Button("播放佇列", systemImage: "music.note.list") { showQueue = true }
+                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+        }
+        .font(.system(size: 21, weight: .regular))
+        .foregroundStyle(Color("PrimaryText"))
+        .buttonStyle(QuietPressStyle())
+        .padding(.horizontal, 16).padding(.top, 4)
     }
 
     private func cover(_ track: Track) -> some View {
-        ArtworkView(style: track.artwork, cornerRadius: 20)
-            .shadow(color: .black.opacity(0.12), radius: 18, y: 10)
-            .accessibilityLabel("\(track.album) 的示範封面")
+        TrackArtwork(track: track, cornerRadius: 26)
+            .shadow(color: .black.opacity(0.22), radius: 24, y: 22)
+            .accessibilityLabel("\(track.album) 專輯封面")
     }
 
-    private func controls(_ track: Track) -> some View {
-        @Bindable var model = model
-        return VStack(spacing: 24) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(track.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                    Text(track.artist).font(.body).foregroundStyle(Color("SecondaryText"))
-                    Text(track.album).font(.subheadline).foregroundStyle(Color("SecondaryText"))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Button(model.favorites.contains(track.id) ? "取消喜歡" : "喜歡這首歌",
-                       systemImage: model.favorites.contains(track.id) ? "heart.fill" : "heart") {
-                    model.toggleFavorite(track)
-                }
-                .labelStyle(.iconOnly)
-                .font(.title3)
-                .frame(minWidth: 44, minHeight: 44)
-            }
-
-            VStack(spacing: 6) {
-                Slider(value: $model.progress, in: 0...max(track.duration ?? 1, 1))
-                    .disabled(track.duration == nil)
-                    .accessibilityLabel("播放進度，示範")
-                    .accessibilityValue(Track.timeString(model.progress))
-                HStack {
-                    Text(Track.timeString(model.progress))
-                    Spacer()
-                    Text(track.duration.map { "−" + Track.timeString(max(0, $0 - model.progress)) } ?? "—")
-                }
-                .font(.caption.monospacedDigit())
+    private func identity(_ track: Track) -> some View {
+        HStack(alignment: .center, spacing: 4) {
+            Button(model.favorites.contains(track.id) ? "取消喜歡" : "喜歡這首歌",
+                   systemImage: model.favorites.contains(track.id) ? "heart.fill" : "heart") { model.toggleFavorite(track) }
+                .labelStyle(.iconOnly).font(.system(size: 22)).frame(width: 44, height: 44)
                 .foregroundStyle(Color("SecondaryText"))
-                .accessibilityHidden(true)
-            }
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 26) { transportControls }
-                HStack(spacing: 14) { transportControls }
+            VStack(spacing: 9) {
+                Text(track.title).font(.inter(.title2, weight: .bold))
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2).multilineTextAlignment(.center)
+                Text(track.artist).font(.inter(.body)).foregroundStyle(Color("SecondaryText"))
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
-            .labelStyle(.iconOnly)
-
-            HStack {
-                Button("隨機播放", systemImage: "shuffle") { model.shuffle.toggle() }
-                    .foregroundStyle(model.shuffle ? Color.accentColor : Color("SecondaryText"))
-                    .accessibilityValue(model.shuffle ? "已開啟" : "已關閉")
-                Spacer()
-                Button("重複播放", systemImage: "repeat") { model.repeatEnabled.toggle() }
-                    .foregroundStyle(model.repeatEnabled ? Color.accentColor : Color("SecondaryText"))
-                    .accessibilityValue(model.repeatEnabled ? "已開啟" : "已關閉")
-                Spacer()
-                Button("播放佇列", systemImage: "list.bullet") { showQueue = true }
-            }
-            .labelStyle(.iconOnly)
-            .font(.title3)
-            .buttonStyle(TransportSecondaryStyle())
-
-            VStack(spacing: 12) {
-                Text("示範格式 · \(track.format)")
-                    .font(.caption).foregroundStyle(Color("SecondaryText"))
-                    .multilineTextAlignment(.center)
+            Menu {
                 Button("輸出資訊", systemImage: "hifispeaker") { showOutput = true }
-                    .font(.subheadline)
-                    .frame(minHeight: 44)
-                Text("互動展示模式 · 不會播放聲音")
-                    .font(.footnote).foregroundStyle(Color("SecondaryText"))
-                    .multilineTextAlignment(.center)
+                Button("倒退 10 秒", systemImage: "gobackward.10") { model.seek(max(0, model.progress - 10)) }
+                    .disabled(model.audio.duration == 0)
+                Button("前進 10 秒", systemImage: "goforward.10") { model.seek(min(model.playbackDuration, model.progress + 10)) }
+                    .disabled(model.audio.duration == 0)
+                Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
+                Button("設定", systemImage: "gearshape") { model.showSettings = true }
+            } label: { Image(systemName: "ellipsis").font(.system(size: 20)).frame(width: 44, height: 44) }
+                .foregroundStyle(Color("SecondaryText")).accessibilityLabel("播放選項")
+        }
+        .buttonStyle(QuietPressStyle()).padding(.horizontal, 16)
+    }
+
+    private var waveform: some View {
+        VStack(spacing: 6) {
+            AudioWaveform(url: model.currentAudioURL, position: model.progress,
+                          duration: model.playbackDuration, enabled: model.audio.duration > 0) { model.seek($0) }
+            HStack {
+                Text(Track.timeString(model.progress)).foregroundStyle(Color("PrimaryText"))
+                Spacer()
+                Text(Track.timeString(model.playbackDuration)).foregroundStyle(Color("SecondaryText"))
             }
+            .font(.inter(.caption).monospacedDigit()).accessibilityHidden(true)
         }
+        .padding(.horizontal, 24)
     }
 
-    @ViewBuilder private var transportControls: some View {
-        Button("上一首", systemImage: "backward.end.fill") { model.skip(-1) }
-            .font(.title)
-            .frame(minWidth: 56, minHeight: 56)
-        Button(model.isPlaying ? "暫停示範" : "播放示範",
-               systemImage: model.isPlaying ? "pause.fill" : "play.fill") {
-            model.isPlaying.toggle()
+    private func transport(compact: Bool) -> some View {
+        HStack(spacing: 0) {
+            Button("隨機播放", systemImage: "shuffle") { model.shuffle.toggle() }
+                .foregroundStyle(Color(model.shuffle ? "PrimaryText" : "SecondaryText"))
+                .accessibilityValue(model.shuffle ? "已開啟" : "已關閉")
+                .frame(maxWidth: .infinity, minHeight: 44)
+            Button("上一首", systemImage: "backward.end.fill") { model.skip(-1) }
+                .frame(maxWidth: .infinity, minHeight: 44)
+            RoundTransportButton(isPlaying: model.isPlaying, size: compact ? 64 : 72) { model.togglePlayback() }
+                .accessibilityIdentifier("playerPlayPause")
+                .padding(.horizontal, 10)
+            Button("下一首", systemImage: "forward.end.fill") { model.skip(1) }
+                .frame(maxWidth: .infinity, minHeight: 44)
+            Button("單曲重複", systemImage: model.repeatEnabled ? "repeat.1" : "repeat") { model.repeatEnabled.toggle() }
+                .foregroundStyle(Color(model.repeatEnabled ? "PrimaryText" : "SecondaryText"))
+                .accessibilityValue(model.repeatEnabled ? "已開啟" : "已關閉")
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .font(.largeTitle)
-        .frame(width: 80, height: 80)
-        .foregroundStyle(Color("OnAccent"))
-        .background(Color.accentColor, in: Circle())
-        .accessibilityIdentifier("playerPlayPause")
-        Button("下一首", systemImage: "forward.end.fill") { model.skip(1) }
-            .font(.title)
-            .frame(minWidth: 56, minHeight: 56)
-    }
-}
-
-private struct TransportSecondaryStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(minWidth: 48, minHeight: 48)
-            .background(configuration.isPressed ? Color.primary.opacity(0.08) : .clear, in: Capsule())
+        .labelStyle(.iconOnly).font(.system(size: 19, weight: .regular))
+        .foregroundStyle(Color("PrimaryText")).buttonStyle(QuietPressStyle())
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, 16)
     }
 }
 
@@ -182,23 +172,20 @@ struct QueueView: View {
 
 struct OutputPreviewView: View {
     @Environment(\.dismiss) private var dismiss
-
+    @Environment(LibraryModel.self) private var model
     var body: some View {
         NavigationStack {
             Form {
+                Section("目前輸出") {
+                    LabeledContent("裝置", value: model.audio.outputName)
+                    LabeledContent("播放器", value: "iOS 原生音訊")
+                }
                 Section {
-                    Label("目前為 UI 示範模式", systemImage: "info.circle")
-                    Text("音訊引擎尚未連接，這個畫面不會偵測或切換 iPhone、耳機與 USB DAC。")
+                    Text("檔案格式不代表裝置的實際輸出取樣率。此版尚未提供 DSD／DoP、升頻與 bit-perfect 保證。")
                         .foregroundStyle(Color("SecondaryText"))
                 }
-                Section("接下來的播放 MVP") {
-                    Label("本機音樂播放", systemImage: "music.note")
-                    Label("背景與鎖屏控制", systemImage: "lock")
-                    Label("耳機與 USB DAC 路由驗證", systemImage: "hifispeaker")
-                }
             }
-            .navigationTitle("輸出資訊")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("輸出資訊").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
     }

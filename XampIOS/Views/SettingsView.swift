@@ -3,8 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("appearance") private var appearance = "system"
-    @State private var showReset = false
+    @AppStorage("appearance") private var appearance = "light"
+    @AppStorage("textSizeMode") private var textSizeMode = AppTextSizeMode.design.rawValue
 
     var body: some View {
         NavigationStack {
@@ -15,35 +15,48 @@ struct SettingsView: View {
                             .resizable().scaledToFit().frame(width: 48, height: 48)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("XAMP").font(.title2.weight(.bold))
-                            Text("讓音樂，回到主角。").font(.subheadline).foregroundStyle(Color("SecondaryText"))
+                            Text("XAMP").font(.inter(.title2, weight: .bold))
+                            Text("讓音樂，回到主角。").font(.inter(.subheadline)).foregroundStyle(Color("SecondaryText"))
                         }
                     }
                     .padding(.vertical, 8)
                 }
-                Section("外觀") {
+                Section {
                     Picker("外觀模式", selection: $appearance) {
                         Text("跟隨系統").tag("system")
                         Text("淺色").tag("light")
                         Text("深色").tag("dark")
                     }
+                    Picker("文字大小", selection: $textSizeMode) {
+                        Text("設計標準").tag(AppTextSizeMode.design.rawValue)
+                        Text("跟隨系統").tag(AppTextSizeMode.system.rawValue)
+                    }
+                    .accessibilityIdentifier("textSizeMode")
+                } header: { Text("外觀") } footer: {
+                    Text("設計標準維持參考版面的字級；跟隨系統則使用 iPhone 的文字大小設定。只影響 XAMP。")
                 }
                 Section {
-                    LabeledContent("版本", value: "0.1.0 · UI MVP")
+                    LabeledContent("版本", value: "0.4.0 · XAMP Core")
                     LabeledContent("音樂庫", value: "\(model.tracks.count) 首歌曲")
-                    LabeledContent("播放模式", value: "互動示範")
+                    LabeledContent("播放模式", value: "本機音樂")
+                    LabeledContent("播放引擎", value: "XAMP C++ · PCM")
                 } header: { Text("關於這一版") } footer: {
-                    Text("本版提供可操作的介面預覽，不會播放音訊，也不會變更音訊裝置。封面、歌曲名稱與格式皆為示範資料。")
+                    Text("匯入的音樂會複製到 App 內保存；音樂庫、播放清單與喜歡的歌曲會保留。移除 App 會一併刪除這些副本，請保留原始音樂檔案。")
                 }
                 Section {
-                    Button("還原示範音樂庫", systemImage: "arrow.counterclockwise") { showReset = true }
-                } footer: {
-                    Text("只會還原本次展示中的音樂庫、喜歡的歌曲及播放清單，不會更動「檔案」中的音樂。")
+                    NavigationLink("開源授權") {
+                        ScrollView {
+                            Text(Bundle.main.url(forResource: "Core-Licenses", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+                                .font(.footnote).textSelection(.enabled).padding()
+                        }
+                        .navigationTitle("開源授權")
+                        .navigationBarTitleDisplayMode(.inline)
+                    }
                 }
                 Section("設計") {
                     Label("支援系統文字大小", systemImage: "textformat.size")
                     Label("支援減少動態效果", systemImage: "figure.stand")
-                    Label("原生 Liquid Glass 導覽", systemImage: "square.stack.3d.up")
+                    Label("Inter 字體與黑白介面", systemImage: "circle.lefthalf.filled")
                 }
             }
             .navigationTitle("設定")
@@ -51,10 +64,6 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
             }
-            .confirmationDialog("還原示範音樂庫？", isPresented: $showReset, titleVisibility: .visible) {
-                Button("還原示範資料") { model.resetDemo() }
-                Button("取消", role: .cancel) {}
-            } message: { Text("本次新增的清單與檔名預覽將會重設。你的音樂檔案不受影響。") }
         }
     }
 }

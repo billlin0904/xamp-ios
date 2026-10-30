@@ -1,0 +1,112 @@
+﻿//=====================================================================================================================
+// Copyright (c) 2018-2026 xamp project. All rights reserved.
+// More license information, please see LICENSE file in module root folder.
+//=====================================================================================================================
+
+#pragma once
+
+#include <cstdlib>
+
+#include <random>
+#include <array>
+
+#include <base/base.h>
+#include <base/stl.h>
+#include <base/sfc64.h>
+
+XAMP_BASE_NAMESPACE_BEGIN
+
+class XAMP_BASE_API PRNG final {
+public:
+    PRNG();
+
+    template <typename T, std::enable_if_t<std::is_same_v<T, float>>* = nullptr>
+    T operator()(T min, T max) {
+        return std::uniform_real_distribution<T>(min, max)(engine_);
+    }
+
+    template <typename T, std::enable_if_t<std::is_integral_v<T>>* = nullptr>
+    T operator()(T min, T max) {
+        return std::uniform_int_distribution<T>(min, max)(engine_);
+    }
+
+    uint64_t operator()() {
+        return engine_();
+    }
+
+    size_t next(size_t max = (std::numeric_limits<size_t>::max)()) {
+        return (*this)(size_t{0}, max);
+    }
+
+    uint32_t nextUInt32(
+        const uint32_t min = (std::numeric_limits<uint32_t>::min)(),
+        const uint32_t max = (std::numeric_limits<uint32_t>::max)())  {
+        return (*this)(min, max);
+    }
+
+    int32_t nextInt32(
+        const int32_t min = (std::numeric_limits<int32_t>::min)(),
+        const int32_t max = (std::numeric_limits<int32_t>::max)())  {
+        return (*this)(min, max);
+    }
+
+    int64_t nextInt64(
+        const int64_t min = (std::numeric_limits<int64_t>::min)(),
+        const int64_t max = (std::numeric_limits<int64_t>::max)())  {
+        return (*this)(min, max);
+    }
+
+    float nextSingle(
+        const float min = 0.0f,
+        const float max = 1.0f) {
+        return (*this)(min, max);
+    }
+
+    std::vector<int8_t> nextBytes(size_t size,
+        const int32_t min = (std::numeric_limits<int8_t>::min)(),
+        const int32_t max = (std::numeric_limits<int8_t>::max)()) {
+        std::vector<int8_t> output(size);
+        const auto gen = [this, min, max]() {
+            return static_cast<int8_t>(nextInt32(min, max));
+        };
+        std::generate_n(output.begin(), size, gen);
+        return output;
+    }
+
+    template <typename t>
+	std::vector<t> nextBytes(size_t size,
+		const t min = (std::numeric_limits<t>::min)(),
+		const t max = (std::numeric_limits<t>::max)()) {        
+        std::vector<t> output(size);
+        const auto gen = [this, min, max]() {
+            return static_cast<t>((*this)(min, max));
+        };
+        std::generate_n(output.begin(), size, gen);
+		return output;
+	}
+
+    std::vector<float> nextSingles(size_t size, 
+        const float min = 0.0f,
+        const float max = 1.0f) {
+        std::vector<float> output(size);
+		const auto gen = [this, min, max]() {
+			return nextSingle(min, max);
+			};
+        std::generate_n(output.begin(), size, gen);
+        return output;
+    }
+
+    void setSeed(uint64_t seed);
+
+    Sfc64Engine<>& engine() {
+        return engine_;
+    }
+
+    std::string getRandomString(size_t size);
+
+    static PRNG& getThreadLocal();
+private:
+    Sfc64Engine<> engine_;
+};
+
+XAMP_BASE_NAMESPACE_END

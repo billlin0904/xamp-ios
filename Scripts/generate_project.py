@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a dependency-free Xcode project with stable IDs. No XcodeGen or gems needed."""
+"""Generate the SwiftUI app project. Build the vendored core with build_core.py first."""
 from hashlib import sha1
 from pathlib import Path
 
@@ -25,15 +25,30 @@ for path in sources:
     build_refs.append(add("build:" + name, f"isa = PBXBuildFile; fileRef = {ref};"))
 asset = add("assets", 'isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = XampIOS/Resources/Assets.xcassets; sourceTree = SOURCE_ROOT;')
 asset_build = add("assets-build", f"isa = PBXBuildFile; fileRef = {asset};")
+font_refs, font_builds = [], []
+for path in sorted((root / "XampIOS/Resources/Fonts").glob("*")):
+    name = str(path.relative_to(root))
+    kind = "file" if path.suffix == ".otf" else "text"
+    ref = add("file:" + name, f'isa = PBXFileReference; lastKnownFileType = {kind}; path = "{name}"; sourceTree = SOURCE_ROOT;')
+    font_refs.append(ref)
+    font_builds.append(add("build:" + name, f"isa = PBXBuildFile; fileRef = {ref};"))
+core_notice = add("core-license", 'isa = PBXFileReference; lastKnownFileType = text; path = XampIOS/Resources/Core-Licenses.txt; sourceTree = SOURCE_ROOT;')
+core_notice_build = add("core-license-build", f"isa = PBXBuildFile; fileRef = {core_notice};")
 test_file = add("test-file", 'isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/LibraryModelTests.swift; sourceTree = SOURCE_ROOT;')
 test_build = add("test-build", f"isa = PBXBuildFile; fileRef = {test_file};")
 app_product = add("app-product", 'isa = PBXFileReference; explicitFileType = wrapper.application; path = XampIOS.app; sourceTree = BUILT_PRODUCTS_DIR;')
 test_product = add("test-product", 'isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = XampIOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;')
+core_ref = add("core-framework", 'isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = build/XampCore/XampCore.xcframework; sourceTree = SOURCE_ROOT;')
+core_build = add("core-framework-build", f"isa = PBXBuildFile; fileRef = {core_ref};")
+app_frameworks = add("app-frameworks", f"isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = {ids([core_build])}; runOnlyForDeploymentPostprocessing = 0;")
+fixture_ref = add("test-fixtures", 'isa = PBXFileReference; lastKnownFileType = folder; path = Tests/Fixtures; sourceTree = SOURCE_ROOT;')
+fixture_build = add("test-fixtures-build", f"isa = PBXBuildFile; fileRef = {fixture_ref};")
+test_resources = add("test-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([fixture_build])}; runOnlyForDeploymentPostprocessing = 0;")
 product_group = add("products", f"isa = PBXGroup; children = {ids([app_product, test_product])}; name = Products; sourceTree = \"<group>\";")
-main_group = add("main-group", f'isa = PBXGroup; children = {ids(source_refs + [asset, test_file, product_group])}; sourceTree = "<group>";')
+main_group = add("main-group", f'isa = PBXGroup; children = {ids(source_refs + font_refs + [asset, core_ref, core_notice, test_file, fixture_ref, product_group])}; sourceTree = "<group>";')
 app_sources = add("app-sources", f"isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {ids(build_refs)}; runOnlyForDeploymentPostprocessing = 0;")
-app_resources = add("app-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([asset_build])}; runOnlyForDeploymentPostprocessing = 0;")
-app_frameworks = add("app-frameworks", "isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;")
+app_resources = add("app-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([asset_build, core_notice_build] + font_builds)}; runOnlyForDeploymentPostprocessing = 0;")
+
 test_sources = add("test-sources", f"isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {ids([test_build])}; runOnlyForDeploymentPostprocessing = 0;")
 test_frameworks = add("test-frameworks", "isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;")
 
@@ -44,6 +59,7 @@ def configurations(name, extra):
             "CLANG_ENABLE_MODULES": "YES",
             "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
             "SDKROOT": "iphoneos",
+            "ARCHS": "arm64",
             "SWIFT_VERSION": "6.0",
             "SWIFT_STRICT_CONCURRENCY": "complete",
             "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
@@ -63,16 +79,20 @@ app_config = configurations("app", {
     "PRODUCT_NAME": '"$(TARGET_NAME)"',
     "CODE_SIGN_STYLE": "Automatic",
     "GENERATE_INFOPLIST_FILE": "YES",
+    "INFOPLIST_FILE": "XampIOS/Resources/Info.plist",
     "INFOPLIST_KEY_CFBundleDisplayName": "XAMP",
+    "INFOPLIST_KEY_UIFileSharingEnabled": "YES",
+    "INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace": "YES",
     "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
     "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
     "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": '"UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"',
     "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": '"UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"',
     "TARGETED_DEVICE_FAMILY": '"1,2"',
-    "MARKETING_VERSION": "0.1.0",
-    "CURRENT_PROJECT_VERSION": "1",
+    "MARKETING_VERSION": "0.4.0",
+    "CURRENT_PROJECT_VERSION": "4",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
     "SWIFT_EMIT_LOC_STRINGS": "YES",
+    "OTHER_LDFLAGS": '"$(inherited) -ObjC -lc++ -lz -framework AudioToolbox -framework CoreFoundation"',
     "LD_RUNPATH_SEARCH_PATHS": '"$(inherited) @executable_path/Frameworks"',
 })
 test_config = configurations("tests", {
@@ -88,7 +108,7 @@ project_id, app_id = ident("project"), ident("app-target")
 proxy = add("test-proxy", f"isa = PBXContainerItemProxy; containerPortal = {project_id}; proxyType = 1; remoteGlobalIDString = {app_id}; remoteInfo = XampIOS;")
 dependency = add("test-dependency", f"isa = PBXTargetDependency; target = {app_id}; targetProxy = {proxy};")
 app_target = add("app-target", f'isa = PBXNativeTarget; buildConfigurationList = {app_config}; buildPhases = {ids([app_sources, app_frameworks, app_resources])}; buildRules = (); dependencies = (); name = XampIOS; productName = XampIOS; productReference = {app_product}; productType = "com.apple.product-type.application";')
-test_target = add("test-target", f'isa = PBXNativeTarget; buildConfigurationList = {test_config}; buildPhases = {ids([test_sources, test_frameworks])}; buildRules = (); dependencies = {ids([dependency])}; name = XampIOSTests; productName = XampIOSTests; productReference = {test_product}; productType = "com.apple.product-type.bundle.unit-test";')
+test_target = add("test-target", f'isa = PBXNativeTarget; buildConfigurationList = {test_config}; buildPhases = {ids([test_sources, test_frameworks, test_resources])}; buildRules = (); dependencies = {ids([dependency])}; name = XampIOSTests; productName = XampIOSTests; productReference = {test_product}; productType = "com.apple.product-type.bundle.unit-test";')
 add("project", f'isa = PBXProject; attributes = {{ BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 2660; TargetAttributes = {{ {app_id} = {{ CreatedOnToolsVersion = 26.6; }}; }}; }}; buildConfigurationList = {project_config}; compatibilityVersion = "Xcode 14.0"; developmentRegion = zh_TW; hasScannedForEncodings = 0; knownRegions = (en, zh_TW, Base,); mainGroup = {main_group}; productRefGroup = {product_group}; projectDirPath = ""; projectRoot = ""; targets = {ids([app_target, test_target])};')
 output = '// !$*UTF8*$!\n{\n\tarchiveVersion = 1;\n\tclasses = {};\n\tobjectVersion = 56;\n\tobjects = {\n' + "\n".join(objects) + f'\n\t}};\n\trootObject = {project_id};\n}}\n'
 (root / "XampIOS.xcodeproj/project.pbxproj").write_text(output)
@@ -99,7 +119,7 @@ scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
       <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{app_target}" BuildableName="XampIOS.app" BlueprintName="XampIOS" ReferencedContainer="container:XampIOS.xcodeproj"/>
     </BuildActionEntry>
   </BuildActionEntries></BuildAction>
-  <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES"><Testables>
+  <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="NO"><EnvironmentVariables><EnvironmentVariable key="XAMP_DISABLE_SYSTEM_CONTROLS" value="1" isEnabled="YES"/></EnvironmentVariables><Testables>
     <TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{test_target}" BuildableName="XampIOSTests.xctest" BlueprintName="XampIOSTests" ReferencedContainer="container:XampIOS.xcodeproj"/></TestableReference>
   </Testables></TestAction>
   <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES">

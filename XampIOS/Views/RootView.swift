@@ -3,56 +3,114 @@ import UniformTypeIdentifiers
 
 struct RootView: View {
     @Environment(LibraryModel.self) private var model
-    @AppStorage("appearance") private var appearance = "system"
-
+    @AppStorage("appearance") private var appearance = "light"
+    @AppStorage("textSizeMode") private var textSizeMode = AppTextSizeMode.design.rawValue
     private var colorScheme: ColorScheme? {
-        appearance == "dark" ? .dark : appearance == "light" ? .light : nil
+        appearance == "dark" ? .dark : appearance == "system" ? nil : .light
     }
+    private var isPlayerVisible: Bool { model.showPlayer || (model.selectedTab == .home && model.currentTrack != nil) }
 
     var body: some View {
         @Bindable var model = model
-        TabView(selection: $model.selectedTab) {
-            Tab("音樂庫", systemImage: "square.stack.fill", value: MusicTab.library) {
-                NavigationStack { LibraryView() }
+        VStack(spacing: 0) {
+          ZStack {
+            TabView(selection: $model.selectedTab) {
+                Tab("Home", systemImage: "house", value: MusicTab.home) {
+                    NavigationStack { HomeView() }.toolbar(.hidden, for: .tabBar)
+                }
+                Tab("Search", systemImage: "magnifyingglass", value: MusicTab.search) {
+                    NavigationStack { SearchView() }.toolbar(.hidden, for: .tabBar)
+                }
+                Tab("Library", systemImage: "square.stack", value: MusicTab.library) {
+                    NavigationStack { LibraryView() }.toolbar(.hidden, for: .tabBar)
+                }
+                Tab("Hotlist", systemImage: "flame", value: MusicTab.hotlist) {
+                    NavigationStack { PlaylistsView() }.toolbar(.hidden, for: .tabBar)
+                }
             }
-            Tab("播放清單", systemImage: "music.note.list", value: MusicTab.playlists) {
-                NavigationStack { PlaylistsView() }
+            .toolbar(.hidden, for: .tabBar)
+            .opacity(model.showPlayer ? 0 : 1)
+            .allowsHitTesting(!model.showPlayer)
+            .accessibilityHidden(model.showPlayer)
+            if model.showPlayer { NowPlayingView() }
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .clipped()
+            VStack(spacing: 0) {
+                if !isPlayerVisible, let track = model.currentTrack { MiniPlayer(track: track) }
+                MonochromeTabBar()
+                    .background(!isPlayerVisible && model.currentTrack != nil ? Color("MiniPlayerSurface") : Color("Canvas"), ignoresSafeAreaEdges: [])
             }
-            Tab("搜尋", systemImage: "magnifyingglass", value: MusicTab.search, role: .search) {
-                NavigationStack { SearchView() }
-            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .tabViewBottomAccessory {
-            if let track = model.currentTrack { MiniPlayer(track: track) }
-        }
-        .tabBarMinimizeBehavior(.never)
+        .background(Color("Canvas").ignoresSafeArea())
+        .font(.inter(.body))
+        .foregroundStyle(Color("PrimaryText"))
         .tint(Color.accentColor)
         .preferredColorScheme(colorScheme)
-        .sheet(isPresented: $model.showPlayer) { NowPlayingView() }
+        .onChange(of: model.selectedTab) { _, _ in model.showPlayer = false }
+        .overlay(alignment: .top) {
+            if model.isImporting {
+                ProgressView("正在匯入音樂…").padding(16).background(Color("Surface"), in: Capsule())
+                    .accessibilityIdentifier("importProgress")
+            }
+        }
         .sheet(isPresented: $model.showSettings) { SettingsView() }
         .fileImporter(isPresented: $model.showFilePicker, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
             switch result {
-            case .success(let urls): model.previewFiles(urls)
-            case .failure:
-                model.importNotice = "目前無法選取這些檔案，請稍後再試。"
+            case .success(let urls): Task { await model.importFiles(urls) }
+            case .failure(let error):
+                if (error as NSError).code != NSUserCancelledError {
+                    model.importNotice = "目前無法選取這些檔案，請稍後再試。"
+                }
             }
         }
-        .alert("檔案預覽", isPresented: Binding(
-            get: { model.importNotice != nil },
+        .alert("音樂庫", isPresented: Binding(
+            get: { model.importNotice != nil && !isPlayerVisible && !model.showSettings },
             set: { if !$0 { model.importNotice = nil } }
         )) {
             Button("知道了", role: .cancel) { model.importNotice = nil }
         } message: { Text(model.importNotice ?? "") }
+        .appTextSize(AppTextSizeMode(rawValue: textSizeMode) ?? .design)
+    }
+}
+
+struct HomeView: View {
+    @Environment(LibraryModel.self) private var model
+    var body: some View {
+        Group {
+            if model.currentTrack != nil { NowPlayingView() }
+            else {
+                VStack(spacing: 24) {
+                    HStack {
+                        Text("XAMP").font(.inter(.title2, weight: .bold))
+                        Spacer()
+                        Button("設定", systemImage: "gearshape") { model.showSettings = true }
+                            .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                    }
+                    Spacer()
+                    ArtworkView(style: .sand).frame(width: 230, height: 230)
+                    Text("讓音樂，回到主角。").font(.inter(.title3, weight: .semibold))
+                    Text("從檔案匯入你的本機音樂。").font(.inter(.subheadline)).foregroundStyle(Color("SecondaryText"))
+                    Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
+                        .buttonStyle(.borderedProminent).foregroundStyle(Color("OnAccent"))
+                        .accessibilityIdentifier("importMusic")
+                    Spacer()
+                }
+                .padding(24)
+                .background(Color("Canvas"))
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
 struct LibraryToolbar: ToolbarContent {
     @Environment(LibraryModel.self) private var model
-
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button("選取音樂檔案", systemImage: "plus") { model.showFilePicker = true }
-                .accessibilityIdentifier("importMusic")
+                .disabled(model.isImporting).accessibilityIdentifier("importMusic")
             Button("設定", systemImage: "gearshape") { model.showSettings = true }
                 .accessibilityIdentifier("openSettings")
         }
@@ -63,44 +121,39 @@ struct MiniPlayer: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     var track: Track
-
     var body: some View {
         HStack(spacing: 12) {
-            Button {
-                model.showPlayer = true
-            } label: {
-                HStack(spacing: 12) {
-                    ArtworkView(style: track.artwork, cornerRadius: 6).frame(width: 38, height: 38)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text("UI 示範 · 無音訊").font(.caption2).foregroundStyle(Color("SecondaryText")).lineLimit(1)
+            Button { model.showPlayer = true } label: {
+                HStack(spacing: 14) {
+                    TrackArtwork(track: track, cornerRadius: 12).frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(track.title).font(.inter(.subheadline, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                        Text(track.artist).font(.inter(.caption)).foregroundStyle(Color(red: 0.75, green: 0.78, blue: 0.82)).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("展開播放頁，\(track.title)")
-            .accessibilityIdentifier("expandPlayer")
-            Button(model.isPlaying ? "暫停示範" : "播放示範",
-                   systemImage: model.isPlaying ? "pause.fill" : "play.fill") {
-                model.isPlaying.toggle()
-            }
-            .labelStyle(.iconOnly)
-            .font(.title3)
-            .frame(minWidth: 44, minHeight: 44)
-            .accessibilityIdentifier("miniPlayPause")
+            .buttonStyle(QuietPressStyle())
+            .accessibilityLabel("展開播放頁，\(track.title)").accessibilityIdentifier("expandPlayer")
             if !typeSize.isAccessibilitySize {
-                Button("下一首", systemImage: "forward.end.fill") { model.skip(1) }
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: 44, minHeight: 44)
+                Button(model.favorites.contains(track.id) ? "取消喜歡" : "喜歡這首歌",
+                       systemImage: model.favorites.contains(track.id) ? "heart.fill" : "heart") { model.toggleFavorite(track) }
+                    .labelStyle(.iconOnly).font(.system(size: 23)).foregroundStyle(.white)
+                    .frame(width: 44, height: 44).buttonStyle(QuietPressStyle())
             }
+            Button(model.isPlaying ? "暫停" : "播放", systemImage: model.isPlaying ? "pause.fill" : "play.fill") {
+                model.togglePlayback()
+            }
+            .labelStyle(.iconOnly).font(.system(size: 20, weight: .semibold))
+            .foregroundStyle(Color(red: 0.09, green: 0.11, blue: 0.15))
+            .frame(width: 48, height: 48).background(.white, in: RoundedRectangle(cornerRadius: 15))
+            .buttonStyle(QuietPressStyle()).accessibilityIdentifier("miniPlayPause")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .background(Color("MiniPlayerSurface"), in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
     }
 }
 
-#Preview {
-    RootView().environment(LibraryModel())
-}
+#Preview { RootView().environment(LibraryModel(useDemo: true)) }
