@@ -27,7 +27,7 @@ for sdk in ("iphoneos", "iphonesimulator"):
     merged = directory / "merged/libXampCore.a"
     merged.parent.mkdir(parents=True, exist_ok=True)
     libraries = [directory / f"lib{name}.a" for name in
-                 ("XampCore", "xamp_player", "xamp_stream", "xamp_output_device", "xamp_metadata", "xamp_base")]
+                 ("XampCore", "xamp_player", "xamp_stream", "pcm_dsd_ios", "xamp_output_device", "xamp_metadata", "xamp_base")]
     libraries.append(directory / "taglib/taglib/libtag.a")
     run(["xcrun", "libtool", "-static", "-o", merged, *libraries])
 

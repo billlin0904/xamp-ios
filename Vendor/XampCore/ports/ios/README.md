@@ -3,7 +3,7 @@
 This standalone CMake entry point builds selected portable base/metadata code
 and new iOS stream, RemoteIO output and lightweight PCM player adapters. It does
 not build Qt, desktop HAL devices, FFmpeg/BASS, archive/NTFS readers, the desktop
-DSP graph, or DSD output. The complete desktop IAudioPlayer interface is not yet
+DSP graph, or native DSD file playback. It now includes an opt-in DSD64/DoP adapter. The complete desktop IAudioPlayer interface is not yet
 implemented by the mobile adapter.
 
 The consuming app lives in the separate local `xamp-ios` checkout. Its
@@ -31,4 +31,16 @@ The app owns AVAudioSession, interruption/route handling, MPNowPlayingInfoCenter
 and MPRemoteCommandCenter. Only the decoder worker touches file data during
 playback. The RemoteIO callback drains a preallocated SPSC buffer without locks,
 allocations or Swift calls. iOS controls the actual route rate; this float PCM
-profile does not guarantee bit-perfect, exclusive, native DSD or DoP output.
+profile does not guarantee bit-perfect or exclusive output.
+
+The experimental DoP adapter converts decoded 44.1 kHz stereo PCM through the
+MIT pcm_dsd_converter (Accelerate FFT + arm64 NEON), queues uint16 DSD payloads,
+and inserts DoP markers in the render consumer. It uses 24-bit high-aligned
+integer RemoteIO at an actual 176.4 kHz hardware rate. The app requires an
+explicit DoP-capable DAC confirmation, a wired stereo route and unity system
+volume. USB DACs exposed as Headphones/LineOut are accepted without a model
+whitelist. Route, volume or interruption notifications latch an atomic abort;
+underruns also stop. The app must not infer DoP or end-to-end bit integrity from
+rate/client-format acceptance. Physical lock and sound were verified on one iPhone 17 Pro / FiiO KA5
+setup through an opt-in playback test; no model whitelist is used. USB
+captured-bit integrity and long-running thermal tests remain outstanding. Native DSD, DSF/DFF playback and DSD128+ are not enabled.

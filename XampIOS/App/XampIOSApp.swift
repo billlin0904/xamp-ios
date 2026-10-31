@@ -9,8 +9,11 @@ struct XampIOSApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { model.syncNowPlaying() }
+                .task(id: scenePhase) {
+                    if scenePhase == .active {
+                        model.intro.playIfNeeded(enabled: !model.isPlaying && ProcessInfo.processInfo.environment["XAMP_DISABLE_SYSTEM_CONTROLS"] != "1")
+                        model.syncNowPlaying()
+                    } else { model.intro.stop() }
                 }
         }
     }

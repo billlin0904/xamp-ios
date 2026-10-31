@@ -12,8 +12,6 @@ struct LibraryView: View {
                     Spacer()
                     Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
                         .labelStyle(.iconOnly).frame(width: 44, height: 44).accessibilityIdentifier("importMusic")
-                    Button("設定", systemImage: "line.3.horizontal.decrease") { model.showSettings = true }
-                        .labelStyle(.iconOnly).frame(width: 44, height: 44)
                 }
                 HStack {
                     Text("Albums").font(.inter(.title3, weight: .semibold))

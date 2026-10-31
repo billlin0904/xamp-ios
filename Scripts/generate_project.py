@@ -27,6 +27,8 @@ asset = add("assets", 'isa = PBXFileReference; lastKnownFileType = folder.assetc
 asset_build = add("assets-build", f"isa = PBXBuildFile; fileRef = {asset};")
 icon_ref = add("glass-icon", 'isa = PBXFileReference; lastKnownFileType = folder.icon; path = XampIOS/Resources/XampGlass.icon; sourceTree = SOURCE_ROOT;')
 icon_build = add("glass-icon-build", f"isa = PBXBuildFile; fileRef = {icon_ref};")
+audio_ref = add("launch-audio", 'isa = PBXFileReference; lastKnownFileType = audio.mp3; path = XampIOS/Resources/Audio/xamp.mp3; sourceTree = SOURCE_ROOT;')
+audio_build = add("launch-audio-build", f"isa = PBXBuildFile; fileRef = {audio_ref};")
 font_refs, font_builds = [], []
 for path in sorted((root / "XampIOS/Resources/Fonts").glob("*")):
     name = str(path.relative_to(root))
@@ -47,9 +49,9 @@ fixture_ref = add("test-fixtures", 'isa = PBXFileReference; lastKnownFileType = 
 fixture_build = add("test-fixtures-build", f"isa = PBXBuildFile; fileRef = {fixture_ref};")
 test_resources = add("test-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([fixture_build])}; runOnlyForDeploymentPostprocessing = 0;")
 product_group = add("products", f"isa = PBXGroup; children = {ids([app_product, test_product])}; name = Products; sourceTree = \"<group>\";")
-main_group = add("main-group", f'isa = PBXGroup; children = {ids(source_refs + font_refs + [asset, icon_ref, core_ref, core_notice, test_file, fixture_ref, product_group])}; sourceTree = "<group>";')
+main_group = add("main-group", f'isa = PBXGroup; children = {ids(source_refs + font_refs + [asset, icon_ref, audio_ref, core_ref, core_notice, test_file, fixture_ref, product_group])}; sourceTree = "<group>";')
 app_sources = add("app-sources", f"isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {ids(build_refs)}; runOnlyForDeploymentPostprocessing = 0;")
-app_resources = add("app-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([asset_build, icon_build, core_notice_build] + font_builds)}; runOnlyForDeploymentPostprocessing = 0;")
+app_resources = add("app-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([asset_build, icon_build, audio_build, core_notice_build] + font_builds)}; runOnlyForDeploymentPostprocessing = 0;")
 
 test_sources = add("test-sources", f"isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {ids([test_build])}; runOnlyForDeploymentPostprocessing = 0;")
 test_frameworks = add("test-frameworks", "isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;")
@@ -90,12 +92,12 @@ app_config = configurations("app", {
     "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": '"UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"',
     "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": '"UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"',
     "TARGETED_DEVICE_FAMILY": '"1,2"',
-    "MARKETING_VERSION": "0.4.2",
-    "CURRENT_PROJECT_VERSION": "6",
+    "MARKETING_VERSION": "0.5.1",
+    "CURRENT_PROJECT_VERSION": "8",
     "ASSETCATALOG_COMPILER_APPICON_NAME": "XampGlass",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
     "SWIFT_EMIT_LOC_STRINGS": "YES",
-    "OTHER_LDFLAGS": '"$(inherited) -ObjC -lc++ -lz -framework AudioToolbox -framework CoreFoundation"',
+    "OTHER_LDFLAGS": '"$(inherited) -ObjC -lc++ -lz -framework AudioToolbox -framework CoreFoundation -framework Accelerate"',
     "LD_RUNPATH_SEARCH_PATHS": '"$(inherited) @executable_path/Frameworks"',
 })
 test_config = configurations("tests", {

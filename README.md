@@ -2,7 +2,7 @@
   <img src="XampIOS/Resources/Assets.xcassets/BrandLogo.imageset/xamp-logo.png" alt="XAMP 2" width="96" height="96">
 </p>
 
-# XAMP 2 for iPhone — XAMP Core 0.4.2
+# XAMP 2 for iPhone — XAMP Core 0.5.1
 
 原生 SwiftUI／iOS 26 播放器，已接上本機音樂匯入、C++ PCM 核心與系統背景播放控制。
 
@@ -79,9 +79,33 @@ xcodebuild -project XampIOS.xcodeproj -scheme XampIOS \
 
 26 項測試在模擬器及 iPhone 17 Pro 真機全部通過，涵蓋 24-bit／96 kHz FLAC 的 Unicode 標籤、ReplayGain、封面、實際 PCM 樣本、seek／EOF 及原生生命週期。Release 0.4.0 (4) 已完成開發簽署並安裝、啟動於 iPhone。實際鎖屏按鈕、長時間背景播放、USB DAC 仍待人工驗收。
 
-桌面版完整播放器、DSP、FFmpeg／BASS、CUE、NTFS 與 DSD／DoP 尚未全部移植；這版使用 iOS 系統解碼器與浮點 PCM 輸出，未宣稱 bit-perfect。建置與後續移植範圍見 [CORE-PORT.md](docs/CORE-PORT.md)。
+桌面版完整播放器、DSP、FFmpeg／BASS、CUE、NTFS 與原生 DSD 檔案播放尚未全部移植；預設使用 iOS 系統解碼器與浮點 PCM 輸出，0.5.0 新增實驗性 PCM → DSD64／DoP 輸出，未宣稱 bit-perfect。建置與後續移植範圍見 [CORE-PORT.md](docs/CORE-PORT.md)。
 
 0.4.2：移除 0.4.1 輸出時額外加入的白色／深色底圖，改用原生 `XampGlass.icon` 分層圖示。原始品牌 PNG 保持透明且未修改；`xcrun swift Scripts/generate_app_icon.swift` 只匯出 1024px RGBA 透明前景。iOS 主畫面的「預設」外觀仍會提供系統圖示表面；要讓桌布透出，使用「長按主畫面空白處 → 編輯 → 自訂 → 透明」，這會套用到所有 App 圖示。此更新不更動手機的全域外觀。
+
+## 0.5.1：設定分頁、純黑主題與首次啟動音效
+
+- 底部導覽保留 Home／Search／Library／Hotlist，新增第 5 個 Settings；設定不再藏在上方按鈕或播放選單。
+- 設定 → 外觀模式可選黑色；畫布與導覽使用純黑，卡片使用深灰，文字與播放控制保持清楚對比。既有淺色與跟隨系統選項保留。
+- App 內建使用者提供的 XAMP.mp3 前 10 秒，首次前景啟動播放一次，之後啟動不重播。可點「略過」；開始播放歌曲、離開 App 或音訊中斷會停止。音效使用獨立 PCM／ambient 播放，不受 DoP 偏好限制，也不更動硬體音量。
+- 歡迎片段本身僅含 10 秒音訊（約 241 KB），另有 10 秒截止時間。完整個人音樂檔不隨程式打包。
+- 新增片段長度、首次播放持久化、截止／略過與歌曲接管測試。一般測試明確選 PCM，避免受到真機使用者的 DoP 設定與 DAC 是否連接影響；不會改寫使用者的輸出偏好。
+
+## PCM → DSD64／DoP（0.5.0，實驗性）
+
+設定 → 音訊輸出，確認外接 DAC 支援 DSD64 DoP 後，選擇「PCM → DSD64」。沒有品牌或型號白名單。預設仍為 PCM；切換模式會停止播放，下一次按播放重新載入。
+
+- 輸入使用現有 ExtAudioFile 解碼器；所有來源先轉為 44.1 kHz 雙聲道 float PCM，再以桌面版轉換器的原版 FIR、15 階調變器、0.5 headroom 與 dither 轉為 2.8224 MHz DSD64。
+- Apple Accelerate 雙精度 FFT 與 arm64 NEON 開啟。DoP 176.4 kHz／24-bit 放在 left-aligned signed 32-bit container，經獨立整數 FIFO 送至 RemoteIO；不通過 App 的 PCM float FIFO 或音量／EQ。
+- 只接受實際連接的有線雙聲道路徑、實際 176.4 kHz rate 與系統音量 100%。部分 USB DAC 由 iOS 回報為 Headphones／LineOut，同樣接受檢查；不依裝置名稱或 UID 判斷。先降低 DAC／擴大機音量，再調整手機音量；聆聽音量從 DAC 控制。喇叭、藍牙、AirPlay、錯誤 rate 或音量會拒絕啟動。
+- 裝置、系統音量、音訊中斷會在原生邊界使 DoP 失效；緩衝不足也會停止並要求重新載入。不會自動降級成 PCM 或宣稱 DAC 已鎖定 DSD。DSD idle frames 保持 marker 連續交替。
+- Seek 重置轉換器，從目標前最多 4096 個 44.1 kHz PCM frames 預熱；暫停、背景播放與鎖定控制使用現有 transport。
+
+模擬器與 iPhone 的 32 項測試通過，涵蓋 96 kHz FLAC → DSD64 的 DoP 標記／長度、分塊一致性、seek／EOF、路徑檢查及 PCM 回歸。iPhone 17 Pro 轉換 2 秒合成音訊約需 0.37～0.41 秒（含 create／flush，約 4.8～5.4× 即時），不等同長時間熱穩定播放測試。另有 1 項明確啟用才執行的 DoP 硬體播放測試；一般測試不會傳送 DoP 聲音。
+
+**USB 能接受 PCM rate 不代表 DAC 能解碼 DoP；iOS 沒有 App 可查詢的通用 DoP 能力旗標。** 此路徑仍經 iOS 系統音訊堆疊，不能以 client format 成功推論端到端逐 bit 正確。須透過實體 DAC 的 DSD 指示及實際輸出驗收；已在 iPhone 17 Pro／iOS 27.0.1 接上的 FiiO KA5 完成 176.4 kHz／24-bit integer client 協商；85% 系統音量會正確拒絕，100% 時可播放。2026-10-31 的獨立真機測試通過約 10 秒重播輸出、暫停、seek 與 EOF；使用者確認 DAC 顯示 DSD 且聲音正常。這是目前這組硬體的實測，不構成型號白名單，也未完成 USB 位元擷取驗證。Native DSD、DSD128 以上及原生 DSF／DFF 播放未在本版開啟。
+
+協定：[DoP Open Standard v1.1](https://dsd-guide.com/dop-open-standard)。輸出偏好與實際值的區別：[Apple QA1631](https://developer.apple.com/library/archive/qa/qa1631/_index.html)。
 
 ## 結構
 

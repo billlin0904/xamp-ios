@@ -27,6 +27,9 @@ struct RootView: View {
                 Tab("Hotlist", systemImage: "flame", value: MusicTab.hotlist) {
                     NavigationStack { PlaylistsView() }.toolbar(.hidden, for: .tabBar)
                 }
+                Tab("Settings", systemImage: "gearshape", value: MusicTab.settings) {
+                    SettingsView().toolbar(.hidden, for: .tabBar)
+                }
             }
             .toolbar(.hidden, for: .tabBar)
             .opacity(model.showPlayer ? 0 : 1)
@@ -50,12 +53,24 @@ struct RootView: View {
         .preferredColorScheme(colorScheme)
         .onChange(of: model.selectedTab) { _, _ in model.showPlayer = false }
         .overlay(alignment: .top) {
-            if model.isImporting {
-                ProgressView("正在匯入音樂…").padding(16).background(Color("Surface"), in: Capsule())
-                    .accessibilityIdentifier("importProgress")
+            VStack(spacing: 8) {
+                if model.intro.isPlaying {
+                    HStack(spacing: 12) {
+                        Text("XAMP · 首次啟動音效").font(.inter(.footnote))
+                        Button("略過") { model.intro.stop() }
+                            .frame(minWidth: 44, minHeight: 44)
+                            .accessibilityIdentifier("skipLaunchIntro")
+                    }
+                    .padding(.horizontal, 16)
+                    .background(Color("Surface"), in: Capsule())
+                }
+                if model.isImporting {
+                    ProgressView("正在匯入音樂…").padding(16).background(Color("Surface"), in: Capsule())
+                        .accessibilityIdentifier("importProgress")
+                }
             }
+            .padding(.top, 8)
         }
-        .sheet(isPresented: $model.showSettings) { SettingsView() }
         .fileImporter(isPresented: $model.showFilePicker, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls): Task { await model.importFiles(urls) }
@@ -66,7 +81,7 @@ struct RootView: View {
             }
         }
         .alert("音樂庫", isPresented: Binding(
-            get: { model.importNotice != nil && !isPlayerVisible && !model.showSettings },
+            get: { model.importNotice != nil && !isPlayerVisible },
             set: { if !$0 { model.importNotice = nil } }
         )) {
             Button("知道了", role: .cancel) { model.importNotice = nil }
@@ -85,8 +100,6 @@ struct HomeView: View {
                     HStack {
                         Text("XAMP").font(.inter(.title2, weight: .bold))
                         Spacer()
-                        Button("設定", systemImage: "gearshape") { model.showSettings = true }
-                            .labelStyle(.iconOnly).frame(width: 44, height: 44)
                     }
                     Spacer()
                     ArtworkView(style: .sand).frame(width: 230, height: 230)
@@ -111,8 +124,6 @@ struct LibraryToolbar: ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button("選取音樂檔案", systemImage: "plus") { model.showFilePicker = true }
                 .disabled(model.isImporting).accessibilityIdentifier("importMusic")
-            Button("設定", systemImage: "gearshape") { model.showSettings = true }
-                .accessibilityIdentifier("openSettings")
         }
     }
 }

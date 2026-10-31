@@ -21,3 +21,8 @@ xcuserdata/
 *.aiff
 *.flac
 !Tests/Fixtures/*.flac
+
+# User-requested bundled 10-second XAMP welcome clip.
+!XampIOS/Resources/Audio/xamp.mp3
+
+.vs/

@@ -39,9 +39,15 @@ target_include_directories(xamp_metadata PRIVATE
     "${XAMP_TAGLIB_SOURCE_DIR}/taglib/ape"
     "${XAMP_TAGLIB_SOURCE_DIR}/taglib/riff")
 target_link_libraries(xamp_metadata PUBLIC xamp_base PRIVATE tag)
-add_library(xamp_stream STATIC "${XAMP_ROOT}/src/xamp_stream/src/ios/pcmfilestream.cpp")
+add_library(pcm_dsd_ios STATIC "${XAMP_ROOT}/src/thirdparty/pcm_dsd_converter/src/pcm_dsd_converter.c")
+target_include_directories(pcm_dsd_ios PUBLIC "${XAMP_ROOT}/src/thirdparty/pcm_dsd_converter/include")
+target_compile_definitions(pcm_dsd_ios PRIVATE PCM_DSD_BUILD PCM_DSD_USE_ACCELERATE PCM_DSD_USE_NEON)
+target_compile_options(pcm_dsd_ios PRIVATE -O3 -ffp-contract=off -fno-fast-math -fno-builtin-sin -fno-builtin-cos)
+target_link_libraries(pcm_dsd_ios PUBLIC "-framework Accelerate")
+add_library(xamp_stream STATIC "${XAMP_ROOT}/src/xamp_stream/src/ios/pcmfilestream.cpp"
+    "${XAMP_ROOT}/src/xamp_stream/src/ios/dsd64stream.cpp")
 target_include_directories(xamp_stream PUBLIC "${XAMP_ROOT}/src/xamp_stream/include")
-target_link_libraries(xamp_stream PUBLIC xamp_base "-framework AudioToolbox" "-framework CoreFoundation")
+target_link_libraries(xamp_stream PUBLIC pcm_dsd_ios xamp_base "-framework AudioToolbox" "-framework CoreFoundation")
 add_library(xamp_output_device STATIC "${XAMP_ROOT}/src/xamp_output_device/src/ios/remoteiooutput.cpp")
 target_include_directories(xamp_output_device PUBLIC "${XAMP_ROOT}/src/xamp_output_device/include")
 target_link_libraries(xamp_output_device PUBLIC xamp_base "-framework AudioToolbox")
@@ -51,4 +57,4 @@ target_link_libraries(xamp_player PUBLIC xamp_stream xamp_output_device xamp_met
 add_library(XampCore STATIC XAMPCore.mm)
 target_include_directories(XampCore PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
 target_compile_options(XampCore PRIVATE -fobjc-arc)
-target_link_libraries(XampCore PUBLIC xamp_player "-framework Foundation")
+target_link_libraries(XampCore PUBLIC xamp_player "-framework Foundation" "-framework AVFoundation")

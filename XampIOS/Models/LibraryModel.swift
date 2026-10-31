@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 enum MusicTab: Hashable, Sendable {
-    case home, library, hotlist, search
+    case home, library, hotlist, search, settings
 }
 
 enum ArtworkStyle: Int, Codable, CaseIterable, Sendable {
@@ -58,18 +58,20 @@ final class LibraryModel {
     var repeatEnabled = false
     var favorites: Set<String> = []
     var showPlayer = false
-    var showSettings = false
     var showFilePicker = false
     var importNotice: String?
     private(set) var isImporting = false
-    let audio = LocalAudioPlayer()
+    let intro: FirstLaunchIntroPlayer
+    let audio: LocalAudioPlayer
     let nowPlaying: NowPlayingController
     @ObservationIgnored private let store: MusicLibraryStore
     @ObservationIgnored private let useDemo: Bool
     @ObservationIgnored private var canSave = true
     @ObservationIgnored private var loadedID: String?
 
-    init(useDemo: Bool = false, storageRoot: URL? = nil, enableSystemControls: Bool = false) {
+    init(outputMode: AudioOutputMode? = nil, useDemo: Bool = false, storageRoot: URL? = nil, enableSystemControls: Bool = false, intro: FirstLaunchIntroPlayer = FirstLaunchIntroPlayer()) {
+        self.intro = intro
+        self.audio = LocalAudioPlayer(outputMode: outputMode)
         self.useDemo = useDemo
         nowPlaying = NowPlayingController(isEnabled: enableSystemControls)
         store = MusicLibraryStore(root: storageRoot)
@@ -132,12 +134,21 @@ final class LibraryModel {
         playCurrent()
     }
 
+    func outputSettingsChanged() {
+        // Changing a transport never starts audio automatically. Reload the
+        // selected track with the new mode on the next explicit Play.
+        audio.stop()
+        loadedID = nil
+        syncNowPlaying()
+    }
+
     func togglePlayback() {
         if isPlaying { audio.pause() }
         else { playCurrent() }
     }
 
     private func playCurrent() {
+        intro.stop()
         guard let item = currentTrack else { return }
         guard !item.isDemo, store.mediaURL(for: item) != nil else {
             importNotice = "這是介面範例。請先從「＋」匯入音樂檔案。"
@@ -153,7 +164,7 @@ final class LibraryModel {
         } catch {
             audio.stop()
             loadedID = nil
-            importNotice = "無法播放「\(item.title)」。檔案可能已損毀、遺失，或格式不受支援。"
+            importNotice = "無法播放「\(item.title)」：\(error.localizedDescription)"
         }
     }
 

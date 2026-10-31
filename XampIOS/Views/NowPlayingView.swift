@@ -46,7 +46,7 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showQueue) { QueueView() }
         .sheet(isPresented: $showOutput) { OutputPreviewView() }
         .alert("播放訊息", isPresented: Binding(
-            get: { model.importNotice != nil && !model.showSettings },
+            get: { model.importNotice != nil },
             set: { if !$0 { model.importNotice = nil } }
         )) {
             Button("知道了", role: .cancel) { model.importNotice = nil }
@@ -98,7 +98,6 @@ struct NowPlayingView: View {
                 Button("前進 10 秒", systemImage: "goforward.10") { model.seek(min(model.playbackDuration, model.progress + 10)) }
                     .disabled(model.audio.duration == 0)
                 Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
-                Button("設定", systemImage: "gearshape") { model.showSettings = true }
             } label: { Image(systemName: "ellipsis").font(.system(size: 20)).frame(width: 44, height: 44) }
                 .foregroundStyle(Color("SecondaryText")).accessibilityLabel("播放選項")
         }
@@ -178,10 +177,11 @@ struct OutputPreviewView: View {
             Form {
                 Section("目前輸出") {
                     LabeledContent("裝置", value: model.audio.outputName)
-                    LabeledContent("播放器", value: "iOS 原生音訊")
+                    LabeledContent("播放器", value: "XAMP C++")
+                    LabeledContent("訊號路徑", value: model.audio.signalPath)
                 }
                 Section {
-                    Text("檔案格式不代表裝置的實際輸出取樣率。此版尚未提供 DSD／DoP、升頻與 bit-perfect 保證。")
+                    Text("PCM → DSD64 可在設定啟用，須搭配支援 DoP 的 USB DAC。檔案格式不代表實際輸出；DoP 為實驗功能，需以 DAC 的 DSD 指示與實際輸出確認。")
                         .foregroundStyle(Color("SecondaryText"))
                 }
             }

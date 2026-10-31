@@ -1,4 +1,4 @@
-# iOS PCM core — 0.4.0
+# iOS PCM / experimental DSD64 DoP core — 0.5.0
 
 The SwiftUI app now plays through a C++ PCM profile of XAMP. It no longer uses
 AVAudioPlayer. This is the first usable migration stage, not the entire desktop
@@ -43,8 +43,8 @@ app under Settings → 開源授權.
 | --- | --- | --- |
 | xamp_base | Shared AudioFormat, TrackInfo, AudioBuffer and allocation helpers; iOS-specific public-API support | General desktop logging, archives, NTFS, text dictionaries, the rest of the platform layer |
 | xamp_metadata | The existing TaglibMetadataReader, including tags, embedded covers and ReplayGain extraction | Tag writing, CUE scanner, archives and NTFS streams |
-| xamp_stream | New PcmFileStream adapter using ExtAudioFile; source-rate seeking and bounded stereo float decoding | Desktop FFmpeg/BASS streams, EQ, resamplers, PCM→DSD and DSD streams |
-| xamp_output_device | New RemoteIOOutput adapter | Desktop HAL/hog mode, ASIO, WASAPI and integer/DoP output |
+| xamp_stream | PcmFileStream / ExtAudioFile plus Dsd64Stream, NEON/Accelerate PCM→DSD64 conversion and seek warm-up | Desktop FFmpeg/BASS streams, EQ and native DSD file streams |
+| xamp_output_device | RemoteIOOutput with separate PCM / integer DoP clients | Desktop HAL/hog mode, ASIO, WASAPI and native DSD |
 | xamp_player | New PcmPlayer transport with the shared SPSC AudioBuffer; worker, prebuffer, pause, seek and EOF | The original desktop AudioPlayer state machine and DSP graph |
 
 The iOS profile has separate CMake targets with the five module names. It is not
@@ -103,6 +103,30 @@ replace those hardware checks. Device logs flag the inherited synchronous
 AVAudioSession activation on the main actor as a potential responsiveness risk;
 moving session management to an asynchronous transport is a future improvement.
 
-Next stages: port the desktop DSP/decoder choices behind the same boundary;
-benchmark NEON/Accelerate PCM→DSD separately; then investigate transport-level
-DoP with a compatible USB DAC. Neither native DSD nor DoP is enabled in 0.4.0.
+## 0.5.0 opt-in DSD64 path
+
+The source snapshot now also includes the MIT PCM→DSD converter. The build
+statically merges pcm_dsd_ios and links system Accelerate; MKL is not included.
+See the README section “PCM → DSD64／DoP” for setup, rate/volume requirements,
+benchmarks and hardware verification limits. All input rates are converted to
+44.1 kHz before DSD64, so this is not source PCM bit-perfect.
+
+Dsd64Stream emits stereo uint16 payloads into a two-second SPSC FIFO. The
+transport primes half a second before starting output. The render consumer
+inserts alternating 0x05/0xFA markers, including idle frames, into signed 24-bit
+high-aligned 32-bit containers. No conversion work or allocations run on the
+render thread. Route, volume and interruption observers latch an atomic invalid
+flag; seeking cannot clear it. A real-time underrun also fails closed. Users
+must explicitly reload after errors; incompatible output never falls back.
+
+The public XAMPCoreDSDDecoder converts without opening an output device for
+payload/chunk/seek/EOF tests. Thirty-two tests pass on both Simulator and iPhone,
+including PCM regression. USB format negotiation at 176.4 kHz with a 24-bit high-aligned integer
+client passed on the connected wired DAC without calling play(). Its reported
+system volume was 0.85, and actual playback was correctly rejected. After the
+user lowered downstream volume and set system volume to 1.0, the opt-in
+DSD64HardwareTests passed through LocalAudioPlayer: repeated live output, pause,
+seek, resume and EOF. The user confirmed the connected FiiO KA5 showed DSD and
+the test tone sounded normal on 2026-10-31. This is evidence for that setup,
+not a model whitelist or proof of captured USB bit integrity. No captured-bit
+or long-running thermal test has been completed. Native DSD and DSF/DFF playback remain future work.

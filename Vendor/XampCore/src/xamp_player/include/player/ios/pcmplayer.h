@@ -3,8 +3,7 @@
 #include <string>
 
 namespace xamp::player::ios {
-// iOS PCM profile: the desktop state machine/DSP/DSD implementation remains
-// separate until its additional dependencies and output modes are ported.
+// iOS transport: PCM plus an opt-in, USB-only experimental DSD64/DoP path.
 class PcmPlayer final {
 public:
     PcmPlayer();
@@ -12,6 +11,9 @@ public:
     PcmPlayer(const PcmPlayer&) = delete;
     PcmPlayer& operator=(const PcmPlayer&) = delete;
     void open(const std::string& path, double output_rate);
+    void openDoP(const std::string& path);
+    // Callable from a route/volume notification: atomics only, no transport mutation.
+    void invalidateDoP() noexcept;
     void play();
     void pause() noexcept;
     void stop() noexcept;

@@ -54,7 +54,8 @@ struct MonochromeTabBar: View {
         (.home, "Home", "house", "首頁"),
         (.search, "Search", "magnifyingglass", "搜尋"),
         (.library, "Library", "square.stack", "音樂庫"),
-        (.hotlist, "Hotlist", "flame", "收藏與播放清單")
+        (.hotlist, "Hotlist", "flame", "收藏與播放清單"),
+        (.settings, "Settings", "gearshape", "設定")
     ]
 
     var body: some View {
