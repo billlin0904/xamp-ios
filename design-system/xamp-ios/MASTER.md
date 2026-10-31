@@ -1,4 +1,4 @@
-# XAMP 2 iOS — Monochrome 0.4.1
+# XAMP 2 iOS — Monochrome 0.4.2
 
 ## 依據
 
@@ -11,7 +11,7 @@
 - 選中歌曲與次要操作為極淺灰表面；黑色 MiniPlayer 保持白字、淺灰演出者與白底暫停鍵。
 - 字體以 Font.custom(relativeTo:) 支援 Dynamic Type；預設「設計標準」在 App 邊界採 iOS 標準 Large 類別，保持參考版面比例。「設定 → 文字大小 → 跟隨系統」會恢復裝置的 Dynamic Type。只改 XAMP，不更動全系統文字大小。圖示採一致的 SF Symbols，主要觸控範圍至少 44pt。
 - 不使用彩色唱片、放射線、漸層畫布或 Glass 分頁。音樂本身的封面保留原始顏色。
-- XAMP 2 品牌標誌沿用桌面版原始粉紫色播放圖案，保留比例與留白。iOS AppIcon 提供 1024px 白底及 #171C26 深色背景，不預先裁圓角；App 桌面名稱、設定頁與 README 統一使用 XAMP 2。操作圖示與其他介面仍使用黑白灰主題。
+- XAMP 2 品牌標誌沿用桌面版原始粉紫色播放圖案，保留比例與留白。iOS AppIcon 使用 XampGlass.icon 原生分層資產與 1024px RGBA 透明前景，不烘焙底色或預先裁圓角；主畫面背景材質由 iOS 外觀控制，「透明」模式可透出桌布，預設模式仍有系統表面；App 桌面名稱、設定頁與 README 統一使用 XAMP 2。操作圖示與其他介面仍使用黑白灰主題。
 
 ## 四分頁與播放頁
 

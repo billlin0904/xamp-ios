@@ -2,7 +2,7 @@
   <img src="XampIOS/Resources/Assets.xcassets/BrandLogo.imageset/xamp-logo.png" alt="XAMP 2" width="96" height="96">
 </p>
 
-# XAMP 2 for iPhone — XAMP Core 0.4.1
+# XAMP 2 for iPhone — XAMP Core 0.4.2
 
 原生 SwiftUI／iOS 26 播放器，已接上本機音樂匯入、C++ PCM 核心與系統背景播放控制。
 
@@ -81,7 +81,7 @@ xcodebuild -project XampIOS.xcodeproj -scheme XampIOS \
 
 桌面版完整播放器、DSP、FFmpeg／BASS、CUE、NTFS 與 DSD／DoP 尚未全部移植；這版使用 iOS 系統解碼器與浮點 PCM 輸出，未宣稱 bit-perfect。建置與後續移植範圍見 [CORE-PORT.md](docs/CORE-PORT.md)。
 
-0.4.1：補上正式 XAMP 2 iOS AppIcon，提供白底與深色背景兩版 1024px 不透明圖示。桌面名稱、設定頁與 README 統一顯示 XAMP 2。圖案沿用桌面版原始品牌 PNG，未重新繪製；可用 `xcrun swift Scripts/generate_app_icon.swift` 重建圖示資產。
+0.4.2：移除 0.4.1 輸出時額外加入的白色／深色底圖，改用原生 `XampGlass.icon` 分層圖示。原始品牌 PNG 保持透明且未修改；`xcrun swift Scripts/generate_app_icon.swift` 只匯出 1024px RGBA 透明前景。iOS 主畫面的「預設」外觀仍會提供系統圖示表面；要讓桌布透出，使用「長按主畫面空白處 → 編輯 → 自訂 → 透明」，這會套用到所有 App 圖示。此更新不更動手機的全域外觀。
 
 ## 結構
 
