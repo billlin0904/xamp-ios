@@ -78,6 +78,10 @@ struct SettingsView: View {
                         .navigationBarTitleDisplayMode(.inline)
                     }
                 }
+                Section("隱私與支援") {
+                    NavigationLink("隱私權政策") { PrivacyPolicyView() }
+                    Link("問題回報", destination: URL(string: "https://github.com/billlin0904/xamp2/issues")!)
+                }
                 Section("設計") {
                     Label("支援系統文字大小", systemImage: "textformat.size")
                     Label("支援減少動態效果", systemImage: "figure.stand")

@@ -1,0 +1,39 @@
+{
+  "name": "XAMP 2",
+  "bundleId": "com.billlin0904.xamp.ios",
+  "version": "0.5.1",
+  "build": "8",
+  "sku": "xamp-ios",
+  "primaryLocale": "zh-Hant",
+  "category": "MUSIC",
+  "price": "free",
+  "copyright": "2026 ZHENG-FENG LIN",
+  "supportURL": "https://github.com/billlin0904/xamp2/issues",
+  "marketingURL": "https://billlin0904.github.io/xamp2/",
+  "privacyPolicyURL": "https://billlin0904.github.io/xamp2/ios-privacy.html",
+  "demoAudioURL": "https://billlin0904.github.io/xamp2/assets/ios-demo.flac",
+  "collectsData": false,
+  "tracksUsers": false,
+  "signInRequired": false,
+  "welcomeAudioRights": "Owner confirmed licensed for public app distribution on 2026-10-31",
+  "releaseType": "automatic-after-approval",
+  "appleAppId": "6829106965",
+  "ageRating": "4+",
+  "appPrivacyStatus": "published-no-data-collected",
+  "status": "waiting-for-review",
+  "submittedAt": "2026-10-31T10:53:00+08:00",
+  "submissionId": "504c7419-34e0-4ffd-adaf-c4810b13cfac",
+  "availability": "All 175 App Store territories, subject to Apple regional requirements",
+  "iOSAppOnMac": false,
+  "iOSAppOnVisionPro": false,
+  "screenshots": {
+    "iphone": [
+      "library.jpg",
+      "now-playing.jpg",
+      "settings-black.jpg"
+    ],
+    "ipad13": [
+      "settings-black.jpg"
+    ]
+  }
+}

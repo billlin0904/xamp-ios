@@ -1,0 +1,10 @@
+XAMP 2 0.5.1 (8) — local music player; no sign-in or subscription required.
+
+1. On the first foreground launch a licensed 10-second welcome clip plays once. Tap Skip to dismiss it. It is not repeated on later launches. The clip stops on music playback, app deactivation or interruption.
+2. In Library, tap + and select an audio file through the system Files picker. The app copies it into its own library. A short, original synthetic FLAC test fixture is available at https://billlin0904.github.io/xamp2/assets/ios-demo.flac .
+3. Open the imported album and tap a track. Home shows the playback page; other tabs retain a MiniPlayer. Test pause/play, seeking on the waveform, queue, favorites and playlists. Background audio and lock-screen controls use AVAudioSession and MPRemoteCommandCenter.
+4. Settings is the fifth bottom tab. Appearance supports light/black/system. Text size can follow the system.
+5. PCM is the default. Experimental DSD64 DoP is optional, and MUST NOT be tested through built-in speakers, Bluetooth or AirPlay. First lower downstream DAC/amplifier volume, connect a DoP-capable wired USB DAC and set system volume to 100%. Confirm DoP support in Settings, select PCM → DSD64, then explicitly start a track. Actual transport must be stereo at 176400 Hz with a 24-bit integer client. Some USB DACs are reported by iOS as Headphones/LineOut; there is no model whitelist. Invalid routes or volume stop/refuse DoP instead of falling back. This is converted DSD, not a claim of original PCM bit-perfect output or native DSD file playback.
+6. There is no developer-operated account service, analytics, advertising SDK, AI service or automatic user-file upload. Audio decoding, metadata, artwork and waveform processing happen on-device. The privacy policy is available in Settings and at https://billlin0904.github.io/xamp2/ios-privacy.html .
+
+Physical testing: iPhone 17 Pro / iOS 27.0.1, USB FiiO KA5. The owner confirmed DSD lock and normal sound; playback, pause, seek, replay and EOF passed. This evidence does not restrict support to that DAC or claim captured USB bit integrity.
