@@ -8,50 +8,47 @@ struct RootView: View {
     private var colorScheme: ColorScheme? {
         appearance == "dark" ? .dark : appearance == "system" ? nil : .light
     }
-    private var isPlayerVisible: Bool { model.showPlayer || (model.selectedTab == .home && model.currentTrack != nil) }
+    private var isPlayerVisible: Bool { model.isPlayerVisible }
+
+    private var pickerTypes: [UTType] {
+        switch model.filePickerKind {
+        case .music: [.audio] + LyricsView.fileTypes.prefix(1)
+        case .folder: [.folder]
+        case .lyrics: LyricsView.fileTypes
+        }
+    }
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
-          ZStack {
-            TabView(selection: $model.selectedTab) {
-                Tab("Home", systemImage: "house", value: MusicTab.home) {
-                    NavigationStack { HomeView() }.toolbar(.hidden, for: .tabBar)
+        GeometryReader { geometry in
+            let layout = AdaptiveMusicLayout(size: geometry.size, accessibilityText: false)
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    mainContent
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                    if !isPlayerVisible, let track = model.currentTrack { MiniPlayer(track: track) }
+                    if !isPlayerVisible && !layout.usesNavigationRail {
+                        MonochromeTabBar(compact: layout.compactNavigation)
+                            .background(!isPlayerVisible && model.currentTrack != nil ? Color("MiniPlayerSurface") : Color("Canvas"), ignoresSafeAreaEdges: [])
+                            .background(Color("Canvas").ignoresSafeArea(.container, edges: .bottom))
+                    }
                 }
-                Tab("Search", systemImage: "magnifyingglass", value: MusicTab.search) {
-                    NavigationStack { SearchView() }.toolbar(.hidden, for: .tabBar)
-                }
-                Tab("Library", systemImage: "square.stack", value: MusicTab.library) {
-                    NavigationStack { LibraryView() }.toolbar(.hidden, for: .tabBar)
-                }
-                Tab("Hotlist", systemImage: "flame", value: MusicTab.hotlist) {
-                    NavigationStack { PlaylistsView() }.toolbar(.hidden, for: .tabBar)
-                }
-                Tab("Settings", systemImage: "gearshape", value: MusicTab.settings) {
-                    SettingsView().toolbar(.hidden, for: .tabBar)
+                if !isPlayerVisible && layout.usesNavigationRail {
+                    MonochromeTabBar(vertical: true)
+                        .frame(width: 88)
+                        .background(Color("Canvas").ignoresSafeArea(.container, edges: [.top, .bottom, .trailing]))
                 }
             }
-            .toolbar(.hidden, for: .tabBar)
-            .opacity(model.showPlayer ? 0 : 1)
-            .allowsHitTesting(!model.showPlayer)
-            .accessibilityHidden(model.showPlayer)
-            if model.showPlayer { NowPlayingView() }
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .clipped()
-            VStack(spacing: 0) {
-                if !isPlayerVisible, let track = model.currentTrack { MiniPlayer(track: track) }
-                MonochromeTabBar()
-                    .background(!isPlayerVisible && model.currentTrack != nil ? Color("MiniPlayerSurface") : Color("Canvas"), ignoresSafeAreaEdges: [])
-            }
-            .fixedSize(horizontal: false, vertical: true)
         }
-        .background(Color("Canvas").ignoresSafeArea())
+        .background {
+            if isPlayerVisible { PlayerArtworkBackground(track: model.currentTrack) }
+            else { Color("Canvas").ignoresSafeArea() }
+        }
         .font(.inter(.body))
         .foregroundStyle(Color("PrimaryText"))
         .tint(Color.accentColor)
         .preferredColorScheme(colorScheme)
-        .onChange(of: model.selectedTab) { _, _ in model.showPlayer = false }
         .overlay(alignment: .top) {
             VStack(spacing: 8) {
                 if model.intro.isPlaying {
@@ -71,14 +68,29 @@ struct RootView: View {
             }
             .padding(.top, 8)
         }
-        .fileImporter(isPresented: $model.showFilePicker, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $model.isFilePickerPresented,
+                      allowedContentTypes: pickerTypes,
+                      allowsMultipleSelection: model.filePickerKind == .music) { result in
+            let request = model.filePickerKind
             switch result {
-            case .success(let urls): Task { await model.importFiles(urls) }
+            case .success(let urls):
+                switch request {
+                case .music: Task { await model.importFiles(urls) }
+                case .folder:
+                    if let url = urls.first { model.folderImportRequest = FolderImportRequest(url: url) }
+                case .lyrics(let id):
+                    if let url = urls.first, let track = model.track(id) {
+                        Task { await model.replaceLyrics(url, for: track) }
+                    }
+                }
             case .failure(let error):
                 if (error as NSError).code != NSUserCancelledError {
-                    model.importNotice = "目前無法選取這些檔案，請稍後再試。"
+                    model.importNotice = "目前無法選取檔案，請確認檔案已下載並可供存取。"
                 }
             }
+        }
+        .sheet(item: $model.folderImportRequest) { request in
+            FolderImportView(folder: request.url)
         }
         .alert("音樂庫", isPresented: Binding(
             get: { model.importNotice != nil && !isPlayerVisible },
@@ -88,15 +100,46 @@ struct RootView: View {
         } message: { Text(model.importNotice ?? "") }
         .appTextSize(AppTextSizeMode(rawValue: textSizeMode) ?? .design)
     }
+
+    private var mainContent: some View {
+        @Bindable var model = model
+        return ZStack {
+            TabView(selection: $model.selectedTab) {
+                Tab("Home", systemImage: "house", value: MusicTab.home) {
+                    NavigationStack { HomeView() }.toolbar(.hidden, for: .tabBar)
+                }
+                Tab("Search", systemImage: "magnifyingglass", value: MusicTab.search) {
+                    NavigationStack { SearchView() }.toolbar(.hidden, for: .tabBar)
+                }
+                Tab("Library", systemImage: "square.stack", value: MusicTab.library) {
+                    NavigationStack { LibraryView() }.toolbar(.hidden, for: .tabBar)
+                }
+                Tab("Hotlist", systemImage: "flame", value: MusicTab.hotlist) {
+                    NavigationStack { PlaylistsView() }.toolbar(.hidden, for: .tabBar)
+                }
+                Tab("Settings", systemImage: "gearshape", value: MusicTab.settings) {
+                    SettingsView().toolbar(.hidden, for: .tabBar)
+                }
+            }
+            .toolbar(.hidden, for: .tabBar)
+            .opacity(isPlayerVisible ? 0 : 1)
+            .allowsHitTesting(!isPlayerVisible)
+            .accessibilityHidden(isPlayerVisible)
+            if isPlayerVisible { NowPlayingView() }
+        }
+    }
+
 }
 
 struct HomeView: View {
     @Environment(LibraryModel.self) private var model
     var body: some View {
         Group {
-            if model.currentTrack != nil { NowPlayingView() }
+            if model.currentTrack != nil { Color.clear }
             else {
-                VStack(spacing: 24) {
+                GeometryReader { geometry in
+                  ScrollView {
+                   VStack(spacing: 24) {
                     HStack {
                         Text("XAMP").font(.inter(.title2, weight: .bold))
                         Spacer()
@@ -105,12 +148,18 @@ struct HomeView: View {
                     ArtworkView(style: .sand).frame(width: 230, height: 230)
                     Text("讓音樂，回到主角。").font(.inter(.title3, weight: .semibold))
                     Text("從檔案匯入你的本機音樂。").font(.inter(.subheadline)).foregroundStyle(Color("SecondaryText"))
-                    Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
+                    Button("匯入音樂", systemImage: "plus") { model.openMusicPicker() }
                         .buttonStyle(.borderedProminent).foregroundStyle(Color("OnAccent"))
                         .accessibilityIdentifier("importMusic")
+                    Button("尋找資料夾中的音樂", systemImage: "folder.badge.plus") { model.openFolderPicker() }
+                        .frame(minHeight: 44)
                     Spacer()
                 }
-                .padding(24)
+                   .padding(24)
+                   .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                  }
+                  .scrollIndicators(.hidden)
+                }
                 .background(Color("Canvas"))
             }
         }
@@ -122,9 +171,20 @@ struct LibraryToolbar: ToolbarContent {
     @Environment(LibraryModel.self) private var model
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button("選取音樂檔案", systemImage: "plus") { model.showFilePicker = true }
-                .disabled(model.isImporting).accessibilityIdentifier("importMusic")
+            ImportMusicMenu()
         }
+    }
+}
+
+struct ImportMusicMenu: View {
+    @Environment(LibraryModel.self) private var model
+    var body: some View {
+        Menu {
+            Button("選取音樂檔案", systemImage: "music.note") { model.openMusicPicker() }
+            Button("尋找資料夾中的音樂", systemImage: "folder.badge.plus") { model.openFolderPicker() }
+        } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
+        .accessibilityLabel("匯入本機音樂").accessibilityIdentifier("importMusic")
+        .disabled(model.isImporting)
     }
 }
 
@@ -134,7 +194,7 @@ struct MiniPlayer: View {
     var track: Track
     var body: some View {
         HStack(spacing: 12) {
-            Button { model.showPlayer = true } label: {
+            Button { model.presentPlayer() } label: {
                 HStack(spacing: 14) {
                     TrackArtwork(track: track, cornerRadius: 12).frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 5) {

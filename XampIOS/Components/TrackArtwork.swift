@@ -65,7 +65,6 @@ struct TrackArtwork: View {
             let loaded = await AlbumArtworkCache.shared.image(for: url)
             guard !Task.isCancelled else { return }
             image = loaded
-            if model.currentID == track.id { model.syncNowPlaying() }
         }
     }
 }

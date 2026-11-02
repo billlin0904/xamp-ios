@@ -26,3 +26,13 @@ xcuserdata/
 !XampIOS/Resources/Audio/xamp.mp3
 
 .vs/
+
+# Reproducible, generated Core ML model; see Scripts/KaraokeModel.
+Models/Karaoke/*.mlpackage/
+Models/Karaoke/*.mlmodelc/
+Scripts/KaraokeModel/__pycache__/
+.venv-karaoke/
+
+# Rebuilt from pinned IPADIC source by Scripts/build_furigana_resources.py.
+XampIOS/Resources/MeCab/*.bin
+XampIOS/Resources/MeCab/*.dic

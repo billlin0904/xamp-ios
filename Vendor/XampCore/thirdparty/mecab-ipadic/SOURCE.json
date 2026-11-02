@@ -1,0 +1,8 @@
+{
+  "upstream": "https://github.com/taku910/mecab/tree/61b90ba6e669dc2d7d533d4a80d206f3b31d52b1/mecab-ipadic",
+  "revision": "61b90ba6e669dc2d7d533d4a80d206f3b31d52b1",
+  "archive_sha256": "7ad44f987ae0b7fd345c72a4b67e14dbe0f4bd1669d247a8aaeb0f15218a3fd1",
+  "version": "2.7.0-20070801",
+  "source_charset": "EUC-JP",
+  "output_charset": "UTF-8"
+}

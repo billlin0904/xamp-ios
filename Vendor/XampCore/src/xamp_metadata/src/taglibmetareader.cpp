@@ -4,6 +4,7 @@
 #include <metadata/taglibntfsiostream.h>
 #endif
 #include <metadata/taglib.h>
+#include <tpropertymap.h>
 
 #include <base/stl.h>
 #include <base/str_utilts.h>
@@ -737,6 +738,19 @@ public:
 
         const auto& file_ref = *fileref_opt_;
         const auto* tag = file_ref.tag();
+        // Album identity belongs to ALBUMARTIST, not a guest track's ARTIST.
+        // TagLib maps FLAC, ID3 TPE2 and MP4 aART to the same property names.
+        const auto properties = file_ref.file()->properties();
+        if (properties.contains("ALBUMARTIST") && !properties["ALBUMARTIST"].isEmpty()) {
+            track_info.album_artist = properties["ALBUMARTIST"].front().toWString();
+        }
+        if (properties.contains("DISCNUMBER") && !properties["DISCNUMBER"].isEmpty()) {
+            const auto parts = properties["DISCNUMBER"].front().split('/');
+            if (!parts.isEmpty()) {
+                const auto value = parts.front().toInt();
+                if (value > 0 && value <= 999) track_info.disc = value;
+            }
+        }
 
         if (is_archive_file_) {
             track_info.file_size = io_stream_->length();

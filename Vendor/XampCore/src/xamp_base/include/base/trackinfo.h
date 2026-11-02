@@ -45,6 +45,8 @@ struct XAMP_BASE_API TrackInfo final {
     std::wstring title;
     std::wstring artist;
     std::wstring album;
+    std::wstring album_artist;
+    uint32_t disc{ 0 };
     std::wstring genre;
     std::wstring comment;
 

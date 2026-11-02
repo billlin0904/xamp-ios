@@ -140,6 +140,7 @@ struct PlaylistDetailView: View {
                     Text("把音樂庫的歌曲加入這張播放清單。")
                 } actions: {
                     Button("加入歌曲") { showAdd = true }.buttonStyle(.borderedProminent)
+                        .foregroundStyle(Color("OnAccent"))
                 }
                 .listRowBackground(Color.clear)
             } else {

@@ -1,0 +1,14 @@
+{
+  "input_sha256": "5c0a60cc61aad37e6d9cbba98845795649b9b5e706a7606d5379f776df824d05",
+  "dictionary": "IPADIC 2.7.0-20070801",
+  "charset": "UTF-8",
+  "revision": "61b90ba6e669dc2d7d533d4a80d206f3b31d52b1",
+  "files": {
+    "char.bin": "81bba502ae48fa005a374819f15e44452eb68086a8b323ec20a044d514400832",
+    "matrix.bin": "ee44d7350cdcb680ebd699f83e121be1dc63310f8832d55bcb537a068177611a",
+    "sys.dic": "0d1792541c9696e41cf4bc296cbb2240d30675dfcb030701b982acd2d76adf74",
+    "unk.dic": "a55cbb28acef6c8b51757e176b7c158540649b6b4d9e5849785b44596017f51f",
+    "dicrc": "add6bb131a75e69478961ea59712541ace3779f7c5daa4da80d281f097c9d4d1",
+    "mecabrc": "8027eef71c984ae8a022dae7c664bf1b23e021321ae9f01281882e19db89c9e9"
+  }
+}

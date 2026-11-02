@@ -18,16 +18,35 @@ void Dsd64Stream::close() noexcept {
     decoder_.close();
     pcm_pos_ = pcm_frames_ = raw_pos_ = raw_size_ = 0;
     source_eof_ = finished_ = false;
+    format_ = {};
 }
-void Dsd64Stream::open(const std::string& path) {
+DsdStreamFormat Dsd64Stream::formatForSourceRate(double source, bool direct128) {
+    if (!std::isfinite(source) || source < 8000 || source > 768000)
+        throw std::invalid_argument("Invalid PCM source rate");
+    if (!direct128) return {source, 44100, 2822400, 176400};
+    // Keep the source clock family. 96k -> 48k * 128 = 6.144MHz;
+    // modulation interpolates by 64 internally, never 96k -> 44.1k PCM.
+    const auto rate = uint32_t(source);
+    const bool supported = source == double(rate) &&
+        (rate == 44100 || rate == 48000 || rate == 88200 || rate == 96000 ||
+         rate == 176400 || rate == 192000 || rate == 352800 || rate == 384000);
+    if (!supported) throw std::invalid_argument("Direct DSD128 requires a 44.1/48k clock-family source from 44.1 to 384kHz; PCM resampling is disabled");
+    const auto base = rate % 44100 == 0 ? 44100u : 48000u;
+    return {source, rate, base * 128, base * 128 / 16};
+}
+void Dsd64Stream::open(const std::string& path, ResamplerSettings settings, bool direct128) {
     close();
     try {
-        // Fixed 44.1 kHz intermediate produces standard 2.8224 MHz DSD64.
-        // AudioToolbox resamples other source rates before modulation.
-        decoder_.open(path, pcmRate);
+        if (direct128) decoder_.openNative(path);
+        else decoder_.open(path, pcmRate, settings);
+        format_ = formatForSourceRate(decoder_.sourceSampleRate(), direct128);
+        if (direct128 && (decoder_.usesResampling() || decoder_.outputSampleRate() != format_.pcmRate))
+            throw std::runtime_error("Direct DSD128 unexpectedly changed the PCM sample rate");
         pcm_dsd_config config; pcm_dsd_default_config(&config);
-        config.input_sample_rate = 44100; config.channels = 2; config.dsd_multiplier = 64;
+        config.input_sample_rate = format_.pcmRate; config.channels = 2; config.dsd_multiplier = direct128 ? 128 : 64;
         check(pcm_dsd_create(&config, &converter_));
+        if (pcm_dsd_output_sample_rate(converter_) != format_.dsdRate)
+            throw std::runtime_error("DSD converter output rate mismatch");
     } catch (...) { close(); throw; }
 }
 bool Dsd64Stream::refill() {
@@ -74,14 +93,14 @@ uint32_t Dsd64Stream::read(uint16_t* payloads, uint32_t frames) {
 }
 void Dsd64Stream::seek(double seconds) {
     if (!converter_ || !std::isfinite(seconds)) throw std::invalid_argument("Invalid DSD seek");
-    const auto target = uint64_t(std::clamp(seconds, 0.0, duration()) * pcmRate);
+    const auto target = uint64_t(std::clamp(seconds, 0.0, duration()) * format_.pcmRate);
     const auto warm = std::min<uint64_t>(target, 4096);
-    decoder_.seek(double(target - warm) / pcmRate);
+    decoder_.seek(double(target - warm) / format_.pcmRate);
     check(pcm_dsd_reset(converter_));
     pcm_pos_ = pcm_frames_ = raw_pos_ = raw_size_ = 0;
     source_eof_ = finished_ = false;
     std::array<uint16_t, 4096> discard{};
-    uint64_t remaining = warm * 4;
+    uint64_t remaining = warm * format_.carrierRate / format_.pcmRate;
     while (remaining) {
         const auto count = read(discard.data(), uint32_t(std::min<uint64_t>(remaining, 2048)));
         if (!count) break;

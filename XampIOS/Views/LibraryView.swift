@@ -10,8 +10,9 @@ struct LibraryView: View {
                 HStack {
                     Text("Library").font(.inter(.title, weight: .bold))
                     Spacer()
-                    Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
-                        .labelStyle(.iconOnly).frame(width: 44, height: 44).accessibilityIdentifier("importMusic")
+                    Button("搜尋本機音樂", systemImage: "magnifyingglass") { model.selectedTab = .search }
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                    ImportMusicMenu()
                 }
                 HStack {
                     Text("Albums").font(.inter(.title3, weight: .semibold))
@@ -24,8 +25,10 @@ struct LibraryView: View {
                         Label("你的音樂庫還是空的", systemImage: "music.note")
                     } description: { Text("匯入本機檔案，開始收藏音樂。") }
                     actions: {
-                        Button("匯入音樂") { model.showFilePicker = true }
+                        Button("匯入音樂") { model.openMusicPicker() }
                             .buttonStyle(.borderedProminent).foregroundStyle(Color("OnAccent"))
+                        Button("尋找資料夾中的音樂") { model.openFolderPicker() }
+                            .frame(minHeight: 44)
                     }
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 250 : 140), spacing: 20)], alignment: .leading, spacing: 28) {
@@ -63,6 +66,7 @@ struct AlbumDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let album: Album
     @State private var showLocalInfo = false
+    @State private var showAlbumInfo = false
     @State private var showOutput = false
 
     var body: some View {
@@ -76,7 +80,7 @@ struct AlbumDetailView: View {
                         .labelStyle(.iconOnly).frame(width: 44, height: 44)
                 }
                 .font(.system(size: 21, weight: .regular))
-                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20)) : AnyLayout(HStackLayout(alignment: .center, spacing: 22))) {
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20)) : AnyLayout(HStackLayout(alignment: .top, spacing: 22))) {
                     if let first = album.tracks.first {
                         TrackArtwork(track: first, cornerRadius: 22)
                             .frame(width: typeSize.isAccessibilitySize ? 104 : 132, height: typeSize.isAccessibilitySize ? 104 : 132)
@@ -85,11 +89,16 @@ struct AlbumDetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Album · \(album.tracks.count) \(album.tracks.count == 1 ? "song" : "songs")")
                             .font(.inter(.caption)).foregroundStyle(Color("SecondaryText"))
-                        Text(album.title).font(.inter(.title2, weight: .bold))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button { model.searchQuery = album.artist; model.selectedTab = .search } label: {
+                        Button { showAlbumInfo = true } label: {
+                            Text(album.title).font(.inter(.title2, weight: .bold))
+                                .lineLimit(2).truncationMode(.tail)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .buttonStyle(QuietPressStyle()).accessibilityLabel(album.title)
+                        .accessibilityHint("顯示完整專輯資訊").accessibilityIdentifier("albumTitle")
+                        Button { model.searchScope = .artist; model.searchQuery = album.artist; model.selectedTab = .search } label: {
                             Text(album.artist).font(.inter(.subheadline)).foregroundStyle(Color("SecondaryText"))
-                                .underline(pattern: .dot)
+                                .lineLimit(2).truncationMode(.tail)
                         }
                         .buttonStyle(QuietPressStyle()).accessibilityLabel("搜尋演出者 \(album.artist)")
                         HStack(spacing: 10) {
@@ -116,7 +125,7 @@ struct AlbumDetailView: View {
                                 .labelStyle(.iconOnly).frame(width: 44, height: 44)
                             Menu {
                                 Button("輸出資訊", systemImage: "hifispeaker") { showOutput = true }
-                                Button("匯入音樂", systemImage: "plus") { model.showFilePicker = true }
+                                Button("匯入音樂", systemImage: "plus") { model.openMusicPicker() }
                             } label: { Image(systemName: "ellipsis").frame(width: 44, height: 30).overlay { Capsule().strokeBorder(lineWidth: 1.3) } }
                                 .frame(minHeight: 44).accessibilityLabel("專輯選項")
                         }
@@ -139,6 +148,21 @@ struct AlbumDetailView: View {
         .scrollIndicators(.hidden).background(Color("Canvas"))
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showOutput) { OutputPreviewView() }
+        .sheet(isPresented: $showAlbumInfo) {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text(album.title).font(.inter(.title2, weight: .bold)).textSelection(.enabled)
+                        Text(album.artist).font(.inter(.body)).foregroundStyle(Color("SecondaryText"))
+                        Text("\(album.tracks.count) 首歌曲").font(.inter(.subheadline))
+                    }
+                    .frame(maxWidth: 700, alignment: .leading).frame(maxWidth: .infinity).padding(24)
+                }
+                .background(Color("Canvas")).foregroundStyle(Color("PrimaryText"))
+                .navigationTitle("專輯資訊").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showAlbumInfo = false } } }
+            }
+        }
         .alert("已儲存於本機", isPresented: $showLocalInfo) {
             Button("完成", role: .cancel) {}
         } message: {

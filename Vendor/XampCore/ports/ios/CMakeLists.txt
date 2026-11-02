@@ -20,11 +20,33 @@ set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(BUILD_FRAMEWORK OFF CACHE BOOL "" FORCE)
 add_subdirectory("${XAMP_TAGLIB_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/taglib")
 
+# Source-built, pinned iOS resamplers (no host Homebrew binaries).
+set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WITH_OPENMP OFF CACHE BOOL "" FORCE)
+set(WITH_LSR_BINDINGS OFF CACHE BOOL "" FORCE)
+set(WITH_CR32S OFF CACHE BOOL "" FORCE)
+set(WITH_CR64S OFF CACHE BOOL "" FORCE)
+set(LIBSAMPLERATE_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LIBSAMPLERATE_INSTALL OFF CACHE BOOL "" FORCE)
+list(APPEND CMAKE_MODULE_PATH "${XAMP_ROOT}/thirdparty/soxr/cmake/Modules")
+add_subdirectory("${XAMP_ROOT}/thirdparty/soxr" "${CMAKE_BINARY_DIR}/soxr")
+add_subdirectory("${XAMP_ROOT}/thirdparty/libsamplerate" "${CMAKE_BINARY_DIR}/libsamplerate")
+
+# Only the static runtime is built for iOS. Dictionary tools run on the Mac.
+set(OPENCC_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+set(BUILD_OPENCC_JIEBA_PLUGIN OFF CACHE BOOL "" FORCE)
+set(ENABLE_GTEST OFF CACHE BOOL "" FORCE)
+set(ENABLE_BENCHMARK OFF CACHE BOOL "" FORCE)
+add_subdirectory("${XAMP_ROOT}/thirdparty/opencc" "${CMAKE_BINARY_DIR}/opencc" EXCLUDE_FROM_ALL)
+add_subdirectory("${XAMP_ROOT}/thirdparty/mecab" "${CMAKE_BINARY_DIR}/mecab")
+
 add_library(xamp_base STATIC
     "${XAMP_ROOT}/src/xamp_base/src/audioformat.cpp"
     "${XAMP_ROOT}/src/xamp_base/src/trackinfo.cpp"
-    "${XAMP_ROOT}/src/xamp_base/src/ios/ios_support.cpp")
+    "${XAMP_ROOT}/src/xamp_base/src/ios/ios_support.cpp"
+    "${XAMP_ROOT}/src/xamp_base/src/ios/furigana.cpp")
 target_include_directories(xamp_base PUBLIC "${XAMP_ROOT}/src/xamp_base/include" "${XAMP_SPDLOG_INCLUDE_DIR}")
+target_link_libraries(xamp_base PUBLIC xamp_mecab "-framework CoreFoundation")
 add_library(xamp_metadata STATIC "${XAMP_ROOT}/src/xamp_metadata/src/taglibmetareader.cpp")
 target_include_directories(xamp_metadata PUBLIC "${XAMP_ROOT}/src/xamp_metadata/include")
 target_include_directories(xamp_metadata PRIVATE
@@ -47,7 +69,8 @@ target_link_libraries(pcm_dsd_ios PUBLIC "-framework Accelerate")
 add_library(xamp_stream STATIC "${XAMP_ROOT}/src/xamp_stream/src/ios/pcmfilestream.cpp"
     "${XAMP_ROOT}/src/xamp_stream/src/ios/dsd64stream.cpp")
 target_include_directories(xamp_stream PUBLIC "${XAMP_ROOT}/src/xamp_stream/include")
-target_link_libraries(xamp_stream PUBLIC pcm_dsd_ios xamp_base "-framework AudioToolbox" "-framework CoreFoundation")
+target_include_directories(xamp_stream PRIVATE "${XAMP_ROOT}/thirdparty/soxr/src" "${XAMP_ROOT}/thirdparty/r8brain")
+target_link_libraries(xamp_stream PUBLIC soxr samplerate pcm_dsd_ios xamp_base "-framework AudioToolbox" "-framework CoreFoundation")
 add_library(xamp_output_device STATIC "${XAMP_ROOT}/src/xamp_output_device/src/ios/remoteiooutput.cpp")
 target_include_directories(xamp_output_device PUBLIC "${XAMP_ROOT}/src/xamp_output_device/include")
 target_link_libraries(xamp_output_device PUBLIC xamp_base "-framework AudioToolbox")
@@ -57,4 +80,4 @@ target_link_libraries(xamp_player PUBLIC xamp_stream xamp_output_device xamp_met
 add_library(XampCore STATIC XAMPCore.mm)
 target_include_directories(XampCore PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
 target_compile_options(XampCore PRIVATE -fobjc-arc)
-target_link_libraries(XampCore PUBLIC xamp_player "-framework Foundation" "-framework AVFoundation")
+target_link_libraries(XampCore PUBLIC xamp_player OpenCC::OpenCC "-framework Foundation" "-framework AVFoundation")

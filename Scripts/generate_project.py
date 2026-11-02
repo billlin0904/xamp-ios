@@ -31,6 +31,12 @@ privacy_ref = add("privacy-manifest", 'isa = PBXFileReference; lastKnownFileType
 privacy_build = add("privacy-manifest-build", f"isa = PBXBuildFile; fileRef = {privacy_ref};")
 audio_ref = add("launch-audio", 'isa = PBXFileReference; lastKnownFileType = audio.mp3; path = XampIOS/Resources/Audio/xamp.mp3; sourceTree = SOURCE_ROOT;')
 audio_build = add("launch-audio-build", f"isa = PBXBuildFile; fileRef = {audio_ref};")
+opencc_ref = add("opencc-resources", 'isa = PBXFileReference; lastKnownFileType = folder; path = XampIOS/Resources/OpenCC; sourceTree = SOURCE_ROOT;')
+opencc_build = add("opencc-resources-build", f"isa = PBXBuildFile; fileRef = {opencc_ref};")
+mecab_ref = add("mecab-resources", 'isa = PBXFileReference; lastKnownFileType = folder; path = XampIOS/Resources/MeCab; sourceTree = SOURCE_ROOT;')
+mecab_build = add("mecab-resources-build", f"isa = PBXBuildFile; fileRef = {mecab_ref};")
+karaoke_ref = add("karaoke-model", 'isa = PBXFileReference; lastKnownFileType = folder; path = Models/Karaoke/htdemucs_core.mlmodelc; sourceTree = SOURCE_ROOT;')
+karaoke_build = add("karaoke-model-build", f"isa = PBXBuildFile; fileRef = {karaoke_ref};")
 font_refs, font_builds = [], []
 for path in sorted((root / "XampIOS/Resources/Fonts").glob("*")):
     name = str(path.relative_to(root))
@@ -51,9 +57,9 @@ fixture_ref = add("test-fixtures", 'isa = PBXFileReference; lastKnownFileType = 
 fixture_build = add("test-fixtures-build", f"isa = PBXBuildFile; fileRef = {fixture_ref};")
 test_resources = add("test-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([fixture_build])}; runOnlyForDeploymentPostprocessing = 0;")
 product_group = add("products", f"isa = PBXGroup; children = {ids([app_product, test_product])}; name = Products; sourceTree = \"<group>\";")
-main_group = add("main-group", f'isa = PBXGroup; children = {ids(source_refs + font_refs + [asset, icon_ref, audio_ref, privacy_ref, core_ref, core_notice, test_file, fixture_ref, product_group])}; sourceTree = "<group>";')
+main_group = add("main-group", f'isa = PBXGroup; children = {ids(source_refs + font_refs + [asset, icon_ref, audio_ref, opencc_ref, mecab_ref, karaoke_ref, privacy_ref, core_ref, core_notice, test_file, fixture_ref, product_group])}; sourceTree = "<group>";')
 app_sources = add("app-sources", f"isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {ids(build_refs)}; runOnlyForDeploymentPostprocessing = 0;")
-app_resources = add("app-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([asset_build, icon_build, audio_build, privacy_build, core_notice_build] + font_builds)}; runOnlyForDeploymentPostprocessing = 0;")
+app_resources = add("app-resources", f"isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = {ids([asset_build, icon_build, audio_build, opencc_build, mecab_build, karaoke_build, privacy_build, core_notice_build] + font_builds)}; runOnlyForDeploymentPostprocessing = 0;")
 
 test_sources = add("test-sources", f"isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = {ids([test_build])}; runOnlyForDeploymentPostprocessing = 0;")
 test_frameworks = add("test-frameworks", "isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;")
@@ -94,8 +100,8 @@ app_config = configurations("app", {
     "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": '"UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"',
     "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": '"UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"',
     "TARGETED_DEVICE_FAMILY": '"1,2"',
-    "MARKETING_VERSION": "0.5.1",
-    "CURRENT_PROJECT_VERSION": "8",
+    "MARKETING_VERSION": "1.7.0",
+    "CURRENT_PROJECT_VERSION": "27",
     "ASSETCATALOG_COMPILER_APPICON_NAME": "XampGlass",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
     "SWIFT_EMIT_LOC_STRINGS": "YES",

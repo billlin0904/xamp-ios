@@ -7,20 +7,34 @@
 #include <output_device/ios/remoteiooutput.h>
 #include <exception>
 #include <vector>
+#include <SimpleConverter.hpp>
+#include <base/ios/furigana.h>
 
 namespace {
 void setError(NSError** error, const char* text) {
     if (error) *error = [NSError errorWithDomain:@"XAMPCore" code:1
         userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithUTF8String:text] ?: @"XAMP core error"}];
 }
-void requireDoPRoute(bool unityVolume) {
+void requireDoPRoute(bool unityVolume, double expectedRate = 176400) {
+    if (expectedRate != 176400 && expectedRate != 352800 && expectedRate != 384000)
+        throw std::invalid_argument("Unsupported DoP carrier rate");
     AVAudioSession* session = AVAudioSession.sharedInstance;
     NSArray<AVAudioSessionPortDescription*>* outputs = session.currentRoute.outputs;
     // Some USB DACs are exposed as Headphones/LineOut. No model or UID whitelist.
     const BOOL wired = [@[AVAudioSessionPortUSBAudio, AVAudioSessionPortHeadphones, AVAudioSessionPortLineOut] containsObject:outputs.firstObject.portType ?: @""];
     if (outputs.count != 1 || !wired || session.outputNumberOfChannels != 2 ||
-        session.sampleRate != 176400 || (unityVolume && session.outputVolume != 1.0f))
-        throw std::runtime_error("DSD64 DoP requires wired stereo USB audio at 176400 Hz and system volume 100%");
+        session.sampleRate != expectedRate || (unityVolume && session.outputVolume != 1.0f))
+        throw std::runtime_error("DoP requires wired stereo USB audio at " + std::to_string(uint32_t(expectedRate)) + " Hz and system volume 100%");
+}
+NSDictionary<NSString*, NSNumber*>* dsdFormatDictionary(const xamp::stream::ios::DsdStreamFormat& format) {
+    return @{@"sourceRate":@(format.sourceRate), @"pcmRate":@(format.pcmRate),
+        @"dsdRate":@(format.dsdRate), @"carrierRate":@(format.carrierRate),
+        @"usesPCMResampling":@(format.sourceRate != format.pcmRate)};
+}
+xamp::stream::ios::DsdStreamFormat dsdFormatAtURL(NSURL* url, bool direct128) {
+    xamp::stream::ios::PcmFileStream probe;
+    probe.openNative(url.fileSystemRepresentation);
+    return xamp::stream::ios::Dsd64Stream::formatForSourceRate(probe.sourceSampleRate(), direct128);
 }
 NSString* string(const std::wstring& value) {
     static_assert(sizeof(wchar_t) == 4);
@@ -28,6 +42,65 @@ NSString* string(const std::wstring& value) {
         encoding:NSUTF32LittleEndianStringEncoding] ?: @"";
 }
 }
+@implementation XAMPFuriganaSegment
+- (instancetype)initWithText:(NSString*)text reading:(NSString*)reading {
+    if ((self = [super init])) { _text = [text copy]; _reading = [reading copy]; } return self;
+}
+@end
+@implementation XAMPFurigana {
+    std::unique_ptr<xamp::base::ios::FuriganaReader> _reader;
+}
+- (instancetype)initWithDictionaryURL:(NSURL*)url error:(NSError**)error {
+    if ((self = [super init])) {
+        try { _reader = std::make_unique<xamp::base::ios::FuriganaReader>(url.fileSystemRepresentation); }
+        catch (const std::exception& e) { setError(error, e.what()); return nil; }
+        catch (...) { setError(error, "Unable to load MeCab dictionary"); return nil; }
+    } return self;
+}
+- (NSArray<XAMPFuriganaSegment*>*)convert:(NSString*)text error:(NSError**)error {
+    try {
+        NSData* data = [text dataUsingEncoding:NSUTF32LittleEndianStringEncoding];
+        std::wstring input(data.length / sizeof(wchar_t), L'\0');
+        [data getBytes:input.data() length:data.length];
+        NSMutableArray<XAMPFuriganaSegment*>* result = [NSMutableArray array];
+        for (const auto& segment : _reader->convert(input))
+            [result addObject:[[XAMPFuriganaSegment alloc] initWithText:string(segment.text) reading:string(segment.furigana)]];
+        return result;
+    } catch (const std::exception& e) { setError(error, e.what()); return nil; }
+      catch (...) { setError(error, "MeCab lyric reading failed"); return nil; }
+}
+@end
+@implementation XAMPOpenCC {
+    std::unique_ptr<opencc::SimpleConverter> _converter;
+}
+- (instancetype)initWithConfigURL:(NSURL*)url error:(NSError**)error {
+    if ((self = [super init])) {
+        try {
+            _converter = std::make_unique<opencc::SimpleConverter>(url.fileSystemRepresentation,
+                std::vector<std::string>{url.URLByDeletingLastPathComponent.fileSystemRepresentation});
+        } catch (const std::exception& e) { setError(error, e.what()); return nil; }
+          catch (...) { setError(error, "Unable to load OpenCC dictionaries"); return nil; }
+    }
+    return self;
+}
+- (NSString*)convert:(NSString*)text error:(NSError**)error {
+    try {
+        NSData* utf8 = [text dataUsingEncoding:NSUTF8StringEncoding];
+        auto converted = _converter->Convert(std::string_view(static_cast<const char*>(utf8.bytes), utf8.length));
+        return [[NSString alloc] initWithBytes:converted.data() length:converted.size() encoding:NSUTF8StringEncoding];
+    } catch (const std::exception& e) { setError(error, e.what()); return nil; }
+      catch (...) { setError(error, "OpenCC conversion failed"); return nil; }
+}
+@end
+@implementation XAMPResamplerOptions
+- (instancetype)init { if ((self = [super init])) { _engine = 0; _quality = 2; _minimumPhase = NO; } return self; }
+@end
+static xamp::stream::ios::ResamplerSettings resampling(XAMPResamplerOptions* options) {
+    if (options.engine < 0 || options.engine > 3 || options.quality < 0 || options.quality > 2)
+        throw std::invalid_argument("Invalid resampler options");
+    return {static_cast<xamp::stream::ios::ResamplerEngine>(options.engine), int(options.quality), bool(options.minimumPhase)};
+}
+
 @implementation XAMPCore
 + (NSDictionary<NSString*, id>*)metadataAtURL:(NSURL*)url error:(NSError**)error {
     try {
@@ -37,7 +110,8 @@ NSString* string(const std::wstring& value) {
         if (!result) { setError(error, "Unable to read audio metadata"); return nil; }
         const auto& t = *result;
         NSMutableDictionary* fields = [@{@"title":string(t.title), @"artist":string(t.artist),
-            @"album":string(t.album), @"duration":@(t.duration), @"sampleRate":@(t.sample_rate),
+            @"album":string(t.album), @"albumArtist":string(t.album_artist), @"disc":@(t.disc),
+            @"duration":@(t.duration), @"sampleRate":@(t.sample_rate),
             @"bitRate":@(t.bit_rate), @"track":@(t.track), @"year":@(t.year)} mutableCopy];
         // A malformed optional ReplayGain tag must not hide valid track tags.
         try {
@@ -51,13 +125,26 @@ NSString* string(const std::wstring& value) {
       catch (...) { setError(error, "Metadata reader failed"); return nil; }
 }
 + (BOOL)validateDoPClientFormatWithError:(NSError**)error {
+    return [self validateDoPClientFormatAtSampleRate:176400 error:error];
+}
++ (BOOL)validateDoPClientFormatAtSampleRate:(double)rate error:(NSError**)error {
     try {
-        requireDoPRoute(false); // This check does not emit audio or require unity volume.
+        requireDoPRoute(false, rate); // Never starts audio or requires unity volume.
         xamp::output_device::ios::RemoteIOOutput output;
-        output.openDoP(176400, [](void*, int32_t*, uint32_t) noexcept {}, nullptr);
+        output.openDoP(rate, [](void*, int32_t*, uint32_t) noexcept {}, nullptr);
         return YES; // Local output closes without ever calling start().
     } catch (const std::exception& e) { setError(error, e.what()); return NO; }
     catch (...) { setError(error, "Unable to negotiate integer DoP client format"); return NO; }
+}
++ (NSDictionary<NSString*, NSNumber*>*)dsdFormatForSampleRate:(double)rate direct128:(BOOL)direct error:(NSError**)error {
+    try { return dsdFormatDictionary(xamp::stream::ios::Dsd64Stream::formatForSourceRate(rate, direct)); }
+    catch (const std::exception& e) { setError(error, e.what()); return nil; }
+    catch (...) { setError(error, "Invalid DSD source rate"); return nil; }
+}
++ (NSDictionary<NSString*, NSNumber*>*)dsdFormatAtURL:(NSURL*)url direct128:(BOOL)direct error:(NSError**)error {
+    try { return dsdFormatDictionary(dsdFormatAtURL(url, direct)); }
+    catch (const std::exception& e) { setError(error, e.what()); return nil; }
+    catch (...) { setError(error, "Unable to inspect DSD source"); return nil; }
 }
 + (NSData*)artworkAtURL:(NSURL*)url {
     try {
@@ -90,7 +177,10 @@ NSString* string(const std::wstring& value) {
     return self;
 }
 - (BOOL)loadURL:(NSURL*)url sampleRate:(double)rate error:(NSError**)error {
-    try { _stream->open(url.fileSystemRepresentation, rate); return YES; }
+    return [self loadURL:url sampleRate:rate resampler:[XAMPResamplerOptions new] error:error];
+}
+- (BOOL)loadURL:(NSURL*)url sampleRate:(double)rate resampler:(XAMPResamplerOptions*)options error:(NSError**)error {
+    try { _stream->open(url.fileSystemRepresentation, rate, resampling(options)); return YES; }
     catch (const std::exception& e) { setError(error, e.what()); return NO; }
     catch (...) { setError(error, "Unable to open decoder"); return NO; }
 }
@@ -116,8 +206,21 @@ NSString* string(const std::wstring& value) {
     std::array<int32_t, 8192 * 2> _output;
     uint8_t _marker;
 }
+- (BOOL)loadDSD128URL:(NSURL*)url error:(NSError**)error {
+    try { _dsd.open(url.fileSystemRepresentation, {}, true); _marker = 0x05; return YES; }
+    catch (const std::exception& e) { setError(error, e.what()); return NO; }
+    catch (...) { setError(error, "Unable to open direct DSD128 converter"); return NO; }
+}
+- (double)sourceSampleRate { return _dsd.format().sourceRate; }
+- (double)pcmSampleRate { return _dsd.format().pcmRate; }
+- (double)dsdSampleRate { return _dsd.format().dsdRate; }
+- (double)carrierSampleRate { return _dsd.format().carrierRate; }
+- (BOOL)usesPCMResampling { return _dsd.usesPCMResampling(); }
 - (BOOL)loadURL:(NSURL*)url error:(NSError**)error {
-    try { _dsd.open(url.fileSystemRepresentation); _marker = 0x05; return YES; }
+    return [self loadURL:url resampler:[XAMPResamplerOptions new] error:error];
+}
+- (BOOL)loadURL:(NSURL*)url resampler:(XAMPResamplerOptions*)options error:(NSError**)error {
+    try { _dsd.open(url.fileSystemRepresentation, resampling(options)); _marker = 0x05; return YES; }
     catch (const std::exception& e) { setError(error, e.what()); return NO; }
     catch (...) { setError(error, "Unable to open DSD converter"); return NO; }
 }
@@ -171,15 +274,30 @@ NSString* string(const std::wstring& value) {
     if ([keyPath isEqualToString:@"outputVolume"]) _player->invalidateDoP();
 }
 - (BOOL)loadDoPURL:(NSURL*)url error:(NSError**)error {
+    return [self loadDoPURL:url resampler:[XAMPResamplerOptions new] error:error];
+}
+- (BOOL)loadDoPURL:(NSURL*)url resampler:(XAMPResamplerOptions*)options error:(NSError**)error {
     _player->stop();
     try {
         requireDoPRoute(true);
-        _player->openDoP(url.fileSystemRepresentation); return YES;
+        _player->openDoP(url.fileSystemRepresentation, resampling(options)); return YES;
     } catch (const std::exception& e) { setError(error, e.what()); return NO; }
     catch (...) { setError(error, "Unable to open USB DoP output"); return NO; }
 }
+- (BOOL)loadDSD128URL:(NSURL*)url error:(NSError**)error {
+    _player->stop();
+    try {
+        const auto format = dsdFormatAtURL(url, true);
+        requireDoPRoute(true, format.carrierRate);
+        _player->openDoP(url.fileSystemRepresentation, {}, true); return YES;
+    } catch (const std::exception& e) { setError(error, e.what()); return NO; }
+    catch (...) { setError(error, "Unable to open direct DSD128 USB output"); return NO; }
+}
 - (BOOL)loadURL:(NSURL*)url outputSampleRate:(double)rate error:(NSError**)error {
-    try { _player->open(url.fileSystemRepresentation, rate); return YES; }
+    return [self loadURL:url outputSampleRate:rate resampler:[XAMPResamplerOptions new] error:error];
+}
+- (BOOL)loadURL:(NSURL*)url outputSampleRate:(double)rate resampler:(XAMPResamplerOptions*)options error:(NSError**)error {
+    try { _player->open(url.fileSystemRepresentation, rate, resampling(options)); return YES; }
     catch (const std::exception& e) { setError(error, e.what()); return NO; }
     catch (...) { setError(error, "Unable to load audio"); return NO; }
 }

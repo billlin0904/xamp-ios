@@ -48,6 +48,8 @@ extension Font {
 }
 
 struct MonochromeTabBar: View {
+    var vertical = false
+    var compact = false
     @Environment(LibraryModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     private let tabs: [(MusicTab, String, String, String)] = [
@@ -59,14 +61,15 @@ struct MonochromeTabBar: View {
     ]
 
     var body: some View {
-        HStack(spacing: 0) {
+        (vertical ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 0))) {
+            if vertical { Spacer(minLength: 0) }
             ForEach(tabs, id: \.0) { tab, label, symbol, accessibilityName in
                 let selected = model.selectedTab == tab
                 Button {
                     model.showPlayer = false
                     model.selectedTab = tab
                 } label: {
-                    VStack(spacing: 7) {
+                    VStack(spacing: compact ? 3 : 7) {
                         if tab == .library {
                             ZStack {
                                 Image(systemName: selected ? "rectangle.stack.fill" : "rectangle.stack")
@@ -84,7 +87,7 @@ struct MonochromeTabBar: View {
                             .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .foregroundStyle(Color(selected ? "PrimaryText" : "SecondaryText"))
-                    .frame(maxWidth: .infinity, minHeight: 62)
+                    .frame(maxWidth: .infinity, minHeight: compact ? 48 : 62)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(QuietPressStyle())
@@ -92,11 +95,13 @@ struct MonochromeTabBar: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("tab-" + label.lowercased())
             }
+            if vertical { Spacer(minLength: 0) }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .background(Color("Canvas"), in: UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20))
+        .padding(.top, compact ? 2 : 8)
+        .padding(.bottom, vertical ? 8 : 0)
+        .background(Color("Canvas"), in: UnevenRoundedRectangle(topLeadingRadius: vertical ? 0 : 20, topTrailingRadius: vertical ? 0 : 20))
     }
 }
 

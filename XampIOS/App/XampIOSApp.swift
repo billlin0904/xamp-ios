@@ -13,6 +13,7 @@ struct XampIOSApp: App {
                     if scenePhase == .active {
                         model.intro.playIfNeeded(enabled: !model.isPlaying && ProcessInfo.processInfo.environment["XAMP_DISABLE_SYSTEM_CONTROLS"] != "1")
                         model.syncNowPlaying()
+                        await model.refreshAlbumMetadata()
                     } else { model.intro.stop() }
                 }
         }

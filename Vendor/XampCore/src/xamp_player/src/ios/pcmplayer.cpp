@@ -124,21 +124,21 @@ public:
 };
 PcmPlayer::PcmPlayer() : impl_(std::make_unique<Impl>()) {}
 PcmPlayer::~PcmPlayer() = default;
-void PcmPlayer::open(const std::string& path, double rate) {
+void PcmPlayer::open(const std::string& path, double rate, stream::ios::ResamplerSettings settings) {
     stop();
     try {
-        impl_->decoder.open(path, rate);
+        impl_->decoder.open(path, rate, settings);
         impl_->rate = rate;
         impl_->fifo.resize(static_cast<size_t>(rate) * 2 + 1); // One second, stereo.
         impl_->output.open(rate, &Impl::render, impl_.get());
         impl_->loaded = true;
     } catch (...) { stop(); throw; }
 }
-void PcmPlayer::openDoP(const std::string& path) {
+void PcmPlayer::openDoP(const std::string& path, stream::ios::ResamplerSettings settings, bool direct128) {
     stop();
     try {
-        impl_->dsd.open(path);
-        impl_->rate = stream::ios::Dsd64Stream::carrierRate;
+        impl_->dsd.open(path, settings, direct128);
+        impl_->rate = impl_->dsd.format().carrierRate;
         impl_->dop_fifo.resize(size_t(impl_->rate * 2) * 2 + 1);
         impl_->marker = 0x05;
         impl_->output.openDoP(impl_->rate, &Impl::renderDoP, impl_.get());

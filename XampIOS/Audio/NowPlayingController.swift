@@ -29,6 +29,7 @@ final class NowPlayingController {
     private var artworkStyle: ArtworkStyle?
     private var artwork: MPMediaItemArtwork?
     private var artworkImageID: ObjectIdentifier?
+    private var artworkTrackID: String?
 
     /// Tests and previews do not register handlers or take over the system player.
     init(isEnabled: Bool = false) {
@@ -40,6 +41,10 @@ final class NowPlayingController {
         self.state = state
         guard let state else {
             information = [:]
+            artwork = nil
+            artworkTrackID = nil
+            self.artworkStyle = nil
+            artworkImageID = nil
             if isEnabled {
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
                 setCommandsEnabled(false, canSkip: false)
@@ -60,8 +65,8 @@ final class NowPlayingController {
             MPNowPlayingInfoPropertyPlaybackQueueIndex: state.queueIndex,
             MPNowPlayingInfoPropertyPlaybackQueueCount: state.queueCount
         ]
-        guard isEnabled else { return }
-        if self.artworkStyle != artworkStyle || artworkImageID != artworkImage.map(ObjectIdentifier.init) {
+        if artworkTrackID != state.trackID || self.artworkStyle != artworkStyle || artworkImageID != artworkImage.map(ObjectIdentifier.init) {
+            artworkTrackID = state.trackID
             self.artworkStyle = artworkStyle
             artworkImageID = artworkImage.map(ObjectIdentifier.init)
             let renderer = ImageRenderer(content: ArtworkView(style: artworkStyle ?? .sand)
@@ -72,6 +77,7 @@ final class NowPlayingController {
             } else { artwork = nil }
         }
         if let artwork { information[MPMediaItemPropertyArtwork] = artwork }
+        guard isEnabled else { return }
         // iOS extrapolates elapsed time from rate; publish on state changes, not each UI tick.
         MPNowPlayingInfoCenter.default().nowPlayingInfo = information
         setCommandsEnabled(true, canSkip: state.queueCount > 1)

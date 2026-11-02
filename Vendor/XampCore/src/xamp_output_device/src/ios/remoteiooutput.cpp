@@ -52,7 +52,7 @@ void RemoteIOOutput::openDoP(double rate, DopRender render, void* context) {
         AudioStreamBasicDescription actual{}; UInt32 size = sizeof(actual);
         check(AudioUnitGetProperty(unit_, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 0, &actual, &size), "Read hardware output rate");
         if (actual.mFormatID != kAudioFormatLinearPCM || actual.mSampleRate != rate || actual.mChannelsPerFrame != 2 || actual.mBitsPerChannel < 24)
-            throw std::runtime_error("USB output must remain stereo at 176400 Hz with at least 24-bit precision for DoP");
+            throw std::runtime_error("USB output must remain stereo at " + std::to_string(uint32_t(rate)) + " Hz with at least 24-bit precision for DoP");
         size = sizeof(actual);
         check(AudioUnitGetProperty(unit_, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &actual, &size), "Read DoP client format");
         if (actual.mSampleRate != rate || actual.mBitsPerChannel != 24 || actual.mBytesPerFrame != 8 ||

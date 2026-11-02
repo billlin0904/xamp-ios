@@ -2,13 +2,31 @@
   <img src="XampIOS/Resources/Assets.xcassets/BrandLogo.imageset/xamp-logo.png" alt="XAMP 2" width="96" height="96">
 </p>
 
-# XAMP 2 for iPhone — XAMP Core 0.5.1
+# XAMP 2 for iPhone — 1.7.0（待送審）
+
+1.7.0 (27)：歌唱模式新增日文漢字假名注音，沿用桌面 MeCab／IPADIC 讀音方式，以 iOS Core Text 排版並配合逐字掃色。字典內建、完全離線；歌詞選項可切換「顯示假名」。114 項模擬器測試通過。[操作與建置](docs/KARAOKE.md)。
+
+1.7.0 (26)：歌唱模式改為日 K 風格雙行大字，固定上下兩行交替，逐字由白色掃成紫色，提前預覽下一句。長句僅依真實字詞時間切分；逐行歌詞不製造假的逐字時間，普通歌詞頁保持原樣。110 項模擬器測試通過。[操作與驗證](docs/KARAOKE.md)。
+
+1.7.0 (25)：歌詞頁的麥克風圖示改為獨立「歌唱模式」入口。進入不自動製作伴奏或收音；「開始練唱」與「開始錄音」分開，錄音清單與歌唱設定各有入口，返回恢復一般歌詞與原播放方式。106 項模擬器測試通過。[操作與驗證](docs/KARAOKE.md)。
+
+1.7.0 (24)：卡拉 OK 新增麥克風收音、可選耳機耳返、開始／停止錄音、歌聲與伴奏混音、M4A 本機儲存、試聽與分享。第一次由系統要求麥克風權限，暫停／切歌／離開 App 會結束並儲存。[操作與驗證](docs/KARAOKE.md)。
+
+1.7.0 (23)：新增裝置端伴奏製作、原唱音量滑桿，以及原生逐字掃色。支援離線快取與播放／暫停／定位；麥克風收音與錄音留待後續。[使用與模型建置](docs/KARAOKE.md)。
+
+1.7.0 (22)：iPad 放大封面，右側歌曲資訊、波形與播放控制集中置中；歌詞模式改為左側封面／控制、右側歌詞。窄視窗維持單欄閱讀。詳見 [iPad 版面與預覽](docs/IPAD-PLAYER.md)。
+
+1.7.0 (21)：新增原取樣率 PCM → DSD128／DoP，96 kHz 直接送入共用調變器，輸出 6.144 MHz DSD／384 kHz DoP；不經獨立 PCM 重採樣。詳見 [DSD128 說明](docs/DSD128-DIRECT.md)。
+
+1.7.0 (17)：完整播放／歌詞頁隱藏導覽，下拉收合返回來源分頁。歌詞查詢預設自動逐字優先，已唱到的字以紫色高亮；網易增加 YRC 解析，沿用酷狗 KRC。新版流程與本輪來源連線限制見 docs/ONLINE-LYRICS.md。
 
 原生 SwiftUI／iOS 26 播放器，已接上本機音樂匯入、C++ PCM 核心與系統背景播放控制。
 
 ![Monochrome 播放頁](docs/screenshots/monochrome-player-light.png)
 
 ## 開始使用
+
+首次建置前，另依 [模型建置說明](docs/KARAOKE.md#模型建置) 產生內建 Core ML 模型；模型二進位不加入 Git。
 
 1. 安裝 CMake、Ninja 後，先執行 `python3 Scripts/build_core.py` 產生核心 XCFramework，再用 Xcode 26 或更新版本開啟 `XampIOS.xcodeproj`，選擇 XampIOS scheme 與 iPhone Simulator，按 Run。
 2. 點 Home 播放頁更多選單中的「匯入音樂」、Library 的「＋」，或空音樂庫的「匯入音樂」。可從「檔案」多選音樂；雲端提供者須能讀取或下載檔案。
@@ -30,6 +48,8 @@ Simulator 不需要 Developer 簽署。裝到自己的 iPhone 時，在 Signing 
 - 背景與鎖定播放：啟用 audio 背景模式；鎖定畫面／控制中心提供歌曲、演出者、專輯、封面、時長與進度。
 - 系統播放／暫停、上一首／下一首、進度定位與 App 共用同一播放狀態；只有一首歌時停用系統切歌控制。
 - 在「檔案」與 Finder 檔案分享可存取 XAMP Documents；播放用副本保存在 App 私有資料區。
+- 已建立索引的 App Documents 音樂可直接播放，避免大型資料夾再佔一份空間；限制相對路徑並拒絕跳出文件範圍的連結。移動或刪除該文件會讓這些索引失效。
+- 歌詞以 source-built OpenCC 1.4.2／s2tw 在本機顯示為台灣繁體。整句轉換後保留逐字時間、來源與日文原文；磁碟仍保存原始歌詞。
 - Monochrome UI：Inter 字體、黑白灰介面、方形封面、黑色圓形播放鍵、四分頁與深色 MiniPlayer。
 - 實際音樂檔的黑白可定位波形；讀取失敗時使用原生 Slider。
 
@@ -37,7 +57,7 @@ Simulator 不需要 Developer 簽署。裝到自己的 iPhone 時，在 Signing 
 
 ## 目前範圍
 
-格式支援取決於 iOS 原生解碼器，受保護或損壞的音訊會被拒絕。已用無聲 WAV 進行自動化播放測試，並在 iPhone 17 Simulator 透過系統選檔器匯入 XAMP.mp3，確認真實播放進度、暫停與定位至 1:44。尚未實作 DSD／DoP、桌面版 DSP、升頻、bit-perfect 保證與 App 內刪歌。USB DAC、實際來電／Siri、耳機按鍵與長時間背景播放仍需真機驗收。
+格式支援取決於 iOS 原生解碼器，受保護或損壞的音訊會被拒絕。已用無聲 WAV 進行自動化播放測試，並在 iPhone 17 Simulator 透過系統選檔器匯入 XAMP.mp3，確認真實播放進度、暫停與定位至 1:44。已實作實驗性 PCM → DSD64／DoP 與可選 SoXR、r8brain、libsamplerate 的重採樣；詳見下方。尚未實作 EQ、bit-perfect 保證與 App 內刪歌。USB DAC、實際來電／Siri、耳機按鍵與長時間背景播放仍需真機驗收。
 
 背景播放使用正常音訊背景權限，沒有靜音保活。暫停後 App 可由系統掛起；從鎖定畫面按播放會恢復音訊。中斷後採手動恢復，避免來電／Siri 結束時意外出聲。使用者強制結束 App 或重新開機後，須重新開啟 App 選曲。音樂副本採首次解鎖後可讀的加密保護等級，以便鎖定後切到下一首；重開機後仍須先解鎖一次。
 
@@ -103,7 +123,7 @@ xcodebuild -project XampIOS.xcodeproj -scheme XampIOS \
 
 模擬器與 iPhone 的 32 項測試通過，涵蓋 96 kHz FLAC → DSD64 的 DoP 標記／長度、分塊一致性、seek／EOF、路徑檢查及 PCM 回歸。iPhone 17 Pro 轉換 2 秒合成音訊約需 0.37～0.41 秒（含 create／flush，約 4.8～5.4× 即時），不等同長時間熱穩定播放測試。另有 1 項明確啟用才執行的 DoP 硬體播放測試；一般測試不會傳送 DoP 聲音。
 
-**USB 能接受 PCM rate 不代表 DAC 能解碼 DoP；iOS 沒有 App 可查詢的通用 DoP 能力旗標。** 此路徑仍經 iOS 系統音訊堆疊，不能以 client format 成功推論端到端逐 bit 正確。須透過實體 DAC 的 DSD 指示及實際輸出驗收；已在 iPhone 17 Pro／iOS 27.0.1 接上的 FiiO KA5 完成 176.4 kHz／24-bit integer client 協商；85% 系統音量會正確拒絕，100% 時可播放。2026-10-31 的獨立真機測試通過約 10 秒重播輸出、暫停、seek 與 EOF；使用者確認 DAC 顯示 DSD 且聲音正常。這是目前這組硬體的實測，不構成型號白名單，也未完成 USB 位元擷取驗證。Native DSD、DSD128 以上及原生 DSF／DFF 播放未在本版開啟。
+**USB 能接受 PCM rate 不代表 DAC 能解碼 DoP；iOS 沒有 App 可查詢的通用 DoP 能力旗標。** 此路徑仍經 iOS 系統音訊堆疊，不能以 client format 成功推論端到端逐 bit 正確。須透過實體 DAC 的 DSD 指示及實際輸出驗收；已在 iPhone 17 Pro／iOS 27.0.1 接上的 FiiO KA5 完成 176.4 kHz／24-bit integer client 協商；85% 系統音量會正確拒絕，100% 時可播放。2026-10-31 的獨立真機測試通過約 10 秒重播輸出、暫停、seek 與 EOF；使用者確認 DAC 顯示 DSD 且聲音正常。這是目前這組硬體的實測，不構成型號白名單，也未完成 USB 位元擷取驗證。以上為 DSD64 的歷史實測。1.7.0 (21) 另加入原取樣率 DSD128 DoP，詳見 [DSD128 說明](docs/DSD128-DIRECT.md)；Native DSD、DSD256 以上及原生 DSF／DFF 播放尚未開啟。
 
 協定：[DoP Open Standard v1.1](https://dsd-guide.com/dop-open-standard)。輸出偏好與實際值的區別：[Apple QA1631](https://developer.apple.com/library/archive/qa/qa1631/_index.html)。
 
@@ -120,3 +140,27 @@ xcodebuild -project XampIOS.xcodeproj -scheme XampIOS \
 Monochrome 階段：21 項測試通過，包含 Inter 字體打包註冊與無封面時不中斷播放。實際 XAMP.mp3 已成功讀到內嵌封面；介面保留歌曲圖片的原色。字體來自 [Inter 官方 v4.1](https://github.com/rsms/inter/releases/tag/v4.1)，授權隨 App 保留於 `XampIOS/Resources/Fonts/Inter-LICENSE.txt`。
 
 0.3.1：22 項測試通過。新增 SwiftUI 真實渲染尺寸回歸測試，驗證系統 Large／xxxLarge／最大輔助字級下「設計標準」尺寸一致，「跟隨系統」仍會放大。Simulator 保持 xxxLarge 時，播放頁、Hotlist 與分頁列已實際確認恢復標準字級；已將修正版安裝到 iPhone 17 Pro。
+
+## 0.6.0：本機尋找與歌詞
+
+新增常駐本機搜尋（歌名、演出者、專輯、檔名及格式），可選範圍與多關鍵字。從「＋ → 尋找資料夾中的音樂」預覽並勾選遞迴掃描的歌曲，完全相同檔案自動略過，同名 LRC 一起複製。播放頁文字泡泡圖示開啟逐行／逐字 LRC 卡拉 OK 顯示，也能手動匯入 TXT 或 LRC；點歌詞跳轉，手動瀏覽後可恢復跟隨。播放頁與歌詞模式加入真正專輯封面的半透明模糊背景，配合黑／白主題與輔助使用設定。
+
+格式、操作與功能界限見 [本機音樂與歌詞](docs/LOCAL-MUSIC-LYRICS.md)。這是下一版開發功能；已送審的 0.5.1 (8) 保留原提交狀態。
+
+## 0.6.1：網路歌詞與較大字級
+
+播放頁加入網易（163）／酷狗／LRCLIB 的手動搜尋、版本預覽與套用，歌詞含來源資訊並可離線顯示；酷狗支援 KRC 逐字解析，來源暫時無結果時可切換。歌詞增為 32 pt，播放器歌名與演出者也放大。[操作、驗證與目前來源限制](docs/ONLINE-LYRICS.md)。
+
+## 0.6.3：播放器版面與系統封面
+
+鎖定封面改由播放模型更新，背景切歌不依賴畫面。長專輯名稱省略並可點開全文，演出者移除虛線。封面主色背景延伸狀態列，直向進度／播放控制固定在導覽列上方，封面依文字空間調整。[驗證與實機紀錄](docs/PLAYER-POLISH.md)。
+
+## 0.7.0 重採樣與歌詞手勢
+
+「設定 → 重採樣」可選 Apple 系統、SoXR、r8brain、libsamplerate。三個開源引擎有省電／均衡／最高品質，SoXR 可選線性／最小相位。PCM 目標取樣率提供自動及 44.1–384 kHz；實際輸出受裝置限制，播放路徑會顯示協商結果。DSD64 沿用選定的引擎、品質，自動將前級固定為 44.1 kHz，DoP 保持 176.4 kHz。更改後按播放套用。詳見 [重採樣實作](docs/RESAMPLING.md)。
+
+在封面區向右滑進入歌詞，在歌詞區向左滑回封面；保留標頭圖示操作，不占用波形拖曳。
+
+## 1.7.0 可調整視窗版面
+
+播放頁、導覽依可用視窗空間重新排版，寬視窗採側邊導覽／雙欄播放器，短視窗縮減導覽高度並固定播放控制。保留窄直向樣式與歌詞模式。這是 iPhone Duo 的版面預備工作；目前本機只有 Xcode 26.6，尚未以 Duo 所需 Xcode 27.1／SDK 27.1 重新建置及做原生摺疊驗證。詳見 [Duo 適配狀態](docs/IPHONE-DUO.md)。

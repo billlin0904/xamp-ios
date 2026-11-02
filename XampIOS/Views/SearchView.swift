@@ -4,11 +4,39 @@ struct SearchView: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     private var query: String { model.searchQuery }
-    private var results: [Track] { model.results(for: query) }
+    @FocusState private var queryFocused: Bool
+    private var results: [Track] { model.results(for: query, scope: model.searchScope) }
 
     var body: some View {
         @Bindable var model = model
-        Group {
+        VStack(spacing: 0) {
+            VStack(spacing: 4) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    TextField("歌名、演出者、專輯或檔名", text: $model.searchQuery)
+                        .focused($queryFocused).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.search).onSubmit { queryFocused = false }
+                        .accessibilityLabel("搜尋本機音樂").accessibilityIdentifier("localMusicSearch")
+                    if !query.isEmpty {
+                        Button("清除搜尋", systemImage: "xmark.circle.fill") { model.searchQuery = "" }
+                            .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                    }
+                }
+                .font(.inter(.body)).padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 52)
+                .background(Color("Surface"), in: RoundedRectangle(cornerRadius: 14))
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())) {
+                    Text("本機音樂庫 · \(model.tracks.count) 首").font(.inter(.footnote)).foregroundStyle(Color("SecondaryText"))
+                    if !typeSize.isAccessibilitySize { Spacer() }
+                    Menu {
+                        Picker("搜尋範圍", selection: $model.searchScope) {
+                            ForEach(MusicSearchScope.allCases) { scope in Text(scope.rawValue).tag(scope) }
+                        }
+                    } label: { Label(model.searchScope.rawValue, systemImage: "line.3.horizontal.decrease") }
+                    .font(.inter(.footnote)).frame(minHeight: 44).accessibilityLabel("搜尋範圍：\(model.searchScope.rawValue)")
+                }
+            }
+            .padding(.horizontal, 20).padding(.top, 8)
+          Group {
             if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 List {
                     Section {
@@ -19,7 +47,7 @@ struct SearchView: View {
                     }
                     Section("快速探索") {
                         ForEach(Array(Set(model.tracks.map(\.artist))).sorted().prefix(3), id: \.self) { suggestion in
-                            Button { model.searchQuery = suggestion } label: {
+                            Button { model.searchScope = .all; model.searchQuery = suggestion; queryFocused = false } label: {
                                 HStack(spacing: 16) {
                                     if !typeSize.isAccessibilitySize {
                                         Image(systemName: "magnifyingglass").accessibilityHidden(true)
@@ -56,9 +84,11 @@ struct SearchView: View {
                 ContentUnavailableView {
                     Label("沒有找到這首歌", systemImage: "magnifyingglass")
                 } description: {
-                    Text("試試其他歌名、演出者或專輯名稱。")
+                    Text("試試其他關鍵字或搜尋範圍，也能選取資料夾尋找尚未匯入的歌曲。")
                 } actions: {
                     Button("清除搜尋") { model.searchQuery = "" }.buttonStyle(.borderedProminent)
+                        .foregroundStyle(Color("OnAccent"))
+                    Button("尋找資料夾中的音樂") { model.openFolderPicker() }.frame(minHeight: 44)
                 }
             } else {
                 List {
@@ -67,11 +97,12 @@ struct SearchView: View {
                     } header: { Text("搜尋結果 · \(results.count) 首歌曲") }
                 }
             }
+          }
+          .scrollDismissesKeyboard(.interactively)
         }
         .scrollContentBackground(.hidden)
         .background { FrostedBackground() }
         .navigationTitle("搜尋")
-        .searchable(text: $model.searchQuery, prompt: "歌曲、演出者或專輯")
         .toolbar { LibraryToolbar() }
     }
 }

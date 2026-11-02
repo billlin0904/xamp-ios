@@ -10,7 +10,8 @@ enum WaveformSamples {
         let rate = 22050.0
         try decoder.load(url: url, sampleRate: rate)
         let totalFrames = max(1, decoder.duration * rate)
-        var peaks = Array(repeating: 0.0, count: count)
+        var energy = Array(repeating: 0.0, count: count)
+        var sampleCounts = Array(repeating: 0, count: count)
         var offset = 0
         while true {
             try Task.checkCancellation()
@@ -18,19 +19,47 @@ enum WaveformSamples {
             if data.isEmpty { break }
             data.withUnsafeBytes { raw in
                 let frames = raw.count / (2 * MemoryLayout<Float>.size)
-                for frame in stride(from: 0, to: frames, by: 24) {
+                for frame in 0..<frames {
                     let bin = min(count - 1, Int(Double(offset + frame) / totalFrames * Double(count)))
                     for channel in 0..<2 {
                         let index = (frame * 2 + channel) * MemoryLayout<Float>.size
-                        let amplitude = Double(abs(raw.loadUnaligned(fromByteOffset: index, as: Float.self)))
-                        if amplitude.isFinite { peaks[bin] = max(peaks[bin], amplitude) }
+                        let amplitude = Double(raw.loadUnaligned(fromByteOffset: index, as: Float.self))
+                        if amplitude.isFinite {
+                            energy[bin] += amplitude * amplitude
+                            sampleCounts[bin] += 1
+                        }
                     }
                 }
                 offset += frames
             }
         }
-        let ceiling = max(peaks.max() ?? 0, 0.001)
-        return peaks.map { pow(min($0 / ceiling, 1), 0.7) }
+        // A multi-second maximum is nearly full scale throughout many mastered
+        // songs. RMS measures actual energy, so isolated transients cannot turn
+        // the whole seek waveform into equal-height bars. Silence stays zero.
+        let rms = zip(energy, sampleCounts).map { sqrt($0.0 / Double(max(1, $0.1))) }
+        let ceiling = max(rms.max() ?? 0, 0.001)
+        return rms.map { min($0 / ceiling, 1) }
+    }
+}
+
+private actor WaveformCache {
+    static let shared = WaveformCache()
+    private var values: [String: [Double]] = [:]
+    private var order: [String] = []
+
+    func read(_ url: URL) async throws -> [Double] {
+        let attributes = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let key = "\(url.absoluteString):\(attributes.fileSize ?? -1):\(attributes.contentModificationDate?.timeIntervalSince1970 ?? 0)"
+        if let cached = values[key] { return cached }
+        let worker = Task.detached(priority: .utility) { try WaveformSamples.read(url) }
+        let samples = try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: { worker.cancel() }
+        try Task.checkCancellation()
+        if values[key] == nil { order.append(key) }
+        values[key] = samples
+        while order.count > 12 { values.removeValue(forKey: order.removeFirst()) }
+        return samples
     }
 }
 
@@ -61,7 +90,7 @@ struct AudioWaveform: View {
                             let rect = CGRect(x: CGFloat(index) * step, y: (size.height - height) / 2,
                                               width: max(1, step * 0.38), height: height)
                             context.fill(Path(roundedRect: rect, cornerRadius: 1),
-                                         with: .color(Double(index) / Double(samples.count) <= fraction ? Color("PrimaryText") : Color("Muted").opacity(0.60)))
+                                         with: .color(Double(index) / Double(samples.count) <= fraction ? Color("PrimaryText") : Color("PlayerSecondaryText").opacity(0.55)))
                         }
                     }
                     .contentShape(Rectangle())
@@ -95,10 +124,7 @@ struct AudioWaveform: View {
             samples = []
             scrubFraction = nil
             guard let url else { return }
-            let worker = Task.detached(priority: .utility) { try WaveformSamples.read(url) }
-            let values = await withTaskCancellationHandler {
-                (try? await worker.value) ?? []
-            } onCancel: { worker.cancel() }
+            let values = (try? await WaveformCache.shared.read(url)) ?? []
             guard !Task.isCancelled else { return }
             samples = values
         }
