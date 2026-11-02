@@ -1,1 +1,1 @@
-音樂,播放器,本機,FLAC,無損,PCM,DSD,DoP,USB DAC,專輯,播放清單,背景播放
+音樂,播放器,本機,FLAC,無損,歌詞,逐字,卡拉OK,伴奏,錄音,PCM,DSD,DoP,USB DAC,重採樣

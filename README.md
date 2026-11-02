@@ -2,7 +2,9 @@
   <img src="XampIOS/Resources/Assets.xcassets/BrandLogo.imageset/xamp-logo.png" alt="XAMP 2" width="96" height="96">
 </p>
 
-# XAMP 2 for iPhone — 1.7.0（待送審）
+# XAMP 2 for iPhone — 1.7.0（等待審查）
+
+2026-11-03：1.7.0 (27) 已替換舊版並提交 App Store，狀態為等待審查，尚未核准或公開發佈。[送審紀錄](AppStore/README.md)。
 
 1.7.0 (27)：歌唱模式新增日文漢字假名注音，沿用桌面 MeCab／IPADIC 讀音方式，以 iOS Core Text 排版並配合逐字掃色。字典內建、完全離線；歌詞選項可切換「顯示假名」。114 項模擬器測試通過。[操作與建置](docs/KARAOKE.md)。
 

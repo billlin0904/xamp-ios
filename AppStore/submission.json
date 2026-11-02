@@ -1,8 +1,8 @@
 {
   "name": "XAMP 2",
   "bundleId": "com.billlin0904.xamp.ios",
-  "version": "0.5.1",
-  "build": "8",
+  "version": "1.7.0",
+  "build": "27",
   "sku": "xamp-ios",
   "primaryLocale": "zh-Hant",
   "category": "MUSIC",
@@ -21,19 +21,22 @@
   "ageRating": "4+",
   "appPrivacyStatus": "published-no-data-collected",
   "status": "waiting-for-review",
-  "submittedAt": "2026-10-31T10:53:00+08:00",
-  "submissionId": "504c7419-34e0-4ffd-adaf-c4810b13cfac",
+  "submittedAt": "2026-11-03T01:39:00+08:00",
+  "submissionId": "adfb0b83-705a-4bf0-ab62-ec54528d11a9",
   "availability": "All 175 App Store territories, subject to Apple regional requirements",
   "iOSAppOnMac": false,
   "iOSAppOnVisionPro": false,
   "screenshots": {
     "iphone": [
-      "library.jpg",
-      "now-playing.jpg",
-      "settings-black.jpg"
+      "1.7.0/iphone/now-playing.jpg",
+      "1.7.0/iphone/singing-furigana.jpg"
     ],
     "ipad13": [
-      "settings-black.jpg"
+      "1.7.0/ipad-13/now-playing.jpg",
+      "1.7.0/ipad-13/singing-furigana.jpg"
     ]
-  }
+  },
+  "buildId": "5eaaf0e7-2b7a-43f7-8917-4dca76920604",
+  "sourceCommit": "921827aa98793ec94ca269a2b9d041f500932368",
+  "replacesSubmissionId": "504c7419-34e0-4ffd-adaf-c4810b13cfac"
 }
