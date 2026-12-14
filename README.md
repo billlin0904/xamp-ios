@@ -2,9 +2,26 @@
   <img src="XampIOS/Resources/Assets.xcassets/BrandLogo.imageset/xamp-logo.png" alt="XAMP 2" width="96" height="96">
 </p>
 
-# XAMP 2 for iPhone — 1.7.0（等待審查）
+# XAMP 2 for iPhone and iPad
 
-2026-11-03：1.7.0 (27) 已替換舊版並提交 App Store，狀態為等待審查，尚未核准或公開發佈。[送審紀錄](AppStore/README.md)。
+**一個獨立開發者，維護五個平台的免費音樂播放器，甚至自己負擔 Apple Developer 年費。**
+
+I’m an independent developer maintaining XAMP 2, a free music player for Windows, macOS, Linux, iPhone, and iPad. I pay the annual Apple Developer Program fee myself.
+
+[Download on the App Store](https://apps.apple.com/tw/app/xamp-2/id6829106965) · [Desktop source](https://github.com/billlin0904/xamp2) · [Build the iOS app](#開始使用) · [Report an issue](https://github.com/billlin0904/xamp-ios/issues)
+
+XAMP 2 pairs a native SwiftUI interface with a C++ audio engine. Import local music, follow synchronized lyrics, and practice with on-device vocal separation. No account is required. The [karaoke build guide](docs/KARAOKE.md#模型建置) explains how to generate the Core ML model locally.
+
+**Source snapshot** · This repository contains the 1.7.0 development snapshot (build 27). The App Store release has reached 1.8.0. The older submission notes below document the development process.
+
+**版本說明** · 這裡公開的是 1.7.0（build 27）的開發原始碼。App Store 已發布 1.8.0，包含 NAS 播放、離線歌詞翻譯等後續功能。若要直接使用，請從上方連結免費下載。
+
+XAMP 原始碼採用 [MIT 授權](LICENSE)。第三方元件及字型保留各自的授權，詳見 [Core Licenses](XampIOS/Resources/Core-Licenses.txt) 與 [Fonts](XampIOS/Resources/Fonts)。本專案的程式碼授權不涵蓋歡迎音效、商標或第三方媒體素材。
+
+<details>
+<summary>1.7.0 開發與送審紀錄</summary>
+
+2026 年 11 月 3 日提交 build 27 時，狀態為等待審查。[當時的送審紀錄](AppStore/README.md)
 
 1.7.0 (27)：歌唱模式新增日文漢字假名注音，沿用桌面 MeCab／IPADIC 讀音方式，以 iOS Core Text 排版並配合逐字掃色。字典內建、完全離線；歌詞選項可切換「顯示假名」。114 項模擬器測試通過。[操作與建置](docs/KARAOKE.md)。
 
@@ -22,7 +39,7 @@
 
 1.7.0 (17)：完整播放／歌詞頁隱藏導覽，下拉收合返回來源分頁。歌詞查詢預設自動逐字優先，已唱到的字以紫色高亮；網易增加 YRC 解析，沿用酷狗 KRC。新版流程與本輪來源連線限制見 docs/ONLINE-LYRICS.md。
 
-原生 SwiftUI／iOS 26 播放器，已接上本機音樂匯入、C++ PCM 核心與系統背景播放控制。
+</details>
 
 ![Monochrome 播放頁](docs/screenshots/monochrome-player-light.png)
 
